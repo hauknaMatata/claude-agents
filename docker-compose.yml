@@ -1,0 +1,57 @@
+# Wspólny serwer do gry na Roblox: 2x VS Code w przeglądarce + prywatny Git
+#
+# PRZED STARTEM skopiuj .env.example do .env i wpisz tam 2 hasła (litery i cyfry).
+# Nie przekierowuj tych portów na routerze. Z domu wchodźcie przez Tailscale.
+#
+# Adresy (IP = adres serwera):
+#   http://IP:8441  - VS Code gracza 1
+#   http://IP:8442  - VS Code gracza 2
+#   http://IP:3030  - Forgejo (Git)
+
+name: roblox-ai
+
+services:
+  code-gracz1:
+    image: lscr.io/linuxserver/code-server:latest
+    restart: unless-stopped
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Europe/Warsaw
+      PASSWORD: "${HASLO_GRACZ1:?Ustaw HASLO_GRACZ1 w pliku .env}"
+    volumes:
+      - gracz1:/config
+    ports:
+      - "8441:8443"
+
+  code-gracz2:
+    image: lscr.io/linuxserver/code-server:latest
+    restart: unless-stopped
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Europe/Warsaw
+      PASSWORD: "${HASLO_GRACZ2:?Ustaw HASLO_GRACZ2 w pliku .env}"
+    volumes:
+      - gracz2:/config
+    ports:
+      - "8442:8443"
+
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:15
+    restart: unless-stopped
+    environment:
+      USER_UID: "1000"
+      USER_GID: "1000"
+      # Nikt obcy nie założy konta. Konta dodaje admin w panelu.
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      FORGEJO__server__DISABLE_SSH: "true"
+    volumes:
+      - forgejo:/data
+    ports:
+      - "3030:3000"
+
+volumes:
+  gracz1:
+  gracz2:
+  forgejo:
