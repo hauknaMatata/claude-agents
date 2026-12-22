@@ -1,0 +1,1 @@
+print("Klient gry działa")

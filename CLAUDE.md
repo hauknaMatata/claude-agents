@@ -52,9 +52,17 @@ Rozmawiaj z nami po polsku, prostym językiem.
 
 Po każdym etapie uruchom, przetestuj i pokaż wynik, zanim pójdziesz dalej.
 
-## Punkt startowy
-`docker-compose.yml` ma dwa osobne kontenery z VS Code w przeglądarce
-i Forgejo (Git). Możesz go zmienić, jeśli do strony pasuje coś lepszego.
+## Stan
+Zrobione: etap 1 oraz z etapu 3 konto drugiego gracza i praca równoległa.
+- `strona/server.js`: strona, stan w `/data/stan.json`, repo gry `/data/gra.git`
+  przez HTTP, kolejka zleceń (`/agent/next`, `/agent/live`, `/agent/done`).
+- `agent/agent.js`: uruchamia `claude -p` tylko z narzędziami do plików.
+- `testy/test.js`: test całości na udawanym Claude. Uruchom po każdej zmianie.
 
-Zacznij od sprawdzenia serwera (wersja TrueNAS, RAM, Docker, wolne porty)
-i pokaż krótki plan.
+Zasada: agenta uruchamia tylko właściciel konta. Nie zmieniaj tego.
+
+Następne: Gemini przez `agy -p` (sprawdź `antigravity.google/docs/cli/headless`,
+starsze wersje gubiły wynik bez terminala), potem wybór szefa i automatyczne
+przejmowanie zadań po limicie.
+
+Uruchamianie krok po kroku opisuje `INSTRUKCJA.md`.

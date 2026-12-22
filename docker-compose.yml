@@ -1,57 +1,56 @@
-# Wspólny serwer do gry na Roblox: 2x VS Code w przeglądarce + prywatny Git
-#
-# PRZED STARTEM skopiuj .env.example do .env i wpisz tam 2 hasła (litery i cyfry).
-# Nie przekierowuj tych portów na routerze. Z domu wchodźcie przez Tailscale.
-#
-# Adresy (IP = adres serwera):
-#   http://IP:8441  - VS Code gracza 1
-#   http://IP:8442  - VS Code gracza 2
-#   http://IP:3030  - Forgejo (Git)
+# Strona do wspólnego robienia gry na Roblox. Instrukcja: INSTRUKCJA.md
+# Nie przekierowuj portu na routerze. Z domu wchodźcie przez Tailscale.
+name: claude-agents
 
-name: roblox-ai
+x-agent: &agent
+  build: ./agent
+  restart: unless-stopped
+  init: true
+  depends_on:
+    strona: { condition: service_healthy }
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
 
 services:
-  code-gracz1:
-    image: lscr.io/linuxserver/code-server:latest
+  strona:
+    build: ./strona
     restart: unless-stopped
+    init: true
     environment:
-      PUID: "1000"
-      PGID: "1000"
-      TZ: Europe/Warsaw
-      PASSWORD: "${HASLO_GRACZ1:?Ustaw HASLO_GRACZ1 w pliku .env}"
-    volumes:
-      - gracz1:/config
-    ports:
-      - "8441:8443"
+      LOGIN_1: ${LOGIN_1:?Najpierw uruchom start.sh}
+      HASLO_1: ${HASLO_1:?Najpierw uruchom start.sh}
+      LOGIN_2: ${LOGIN_2:?Najpierw uruchom start.sh}
+      HASLO_2: ${HASLO_2:?Najpierw uruchom start.sh}
+      TOKEN_AGENTA_1: ${TOKEN_AGENTA_1:?Najpierw uruchom start.sh}
+      TOKEN_AGENTA_2: ${TOKEN_AGENTA_2:?Najpierw uruchom start.sh}
+      LIMIT_DZIENNY: ${LIMIT_DZIENNY:-40}
+      LIMIT_MINUT: ${LIMIT_MINUT:-15}
+    volumes: ["dane:/data"]
+    ports: ["${PORT_STRONY:-8440}:8080"]
+    networks: [siec1, siec2]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
 
-  code-gracz2:
-    image: lscr.io/linuxserver/code-server:latest
-    restart: unless-stopped
-    environment:
-      PUID: "1000"
-      PGID: "1000"
-      TZ: Europe/Warsaw
-      PASSWORD: "${HASLO_GRACZ2:?Ustaw HASLO_GRACZ2 w pliku .env}"
-    volumes:
-      - gracz2:/config
-    ports:
-      - "8442:8443"
+  # Każdy agent ma własny dysk z logowaniem i własną sieć, więc nie widzi drugiego.
+  claude1:
+    <<: *agent
+    environment: { NUMER: "1", TOKEN_AGENTA: "${TOKEN_AGENTA_1:?}" }
+    volumes: ["konto1:/home/node", "praca1:/praca"]
+    networks: [siec1]
 
-  forgejo:
-    image: codeberg.org/forgejo/forgejo:15
-    restart: unless-stopped
-    environment:
-      USER_UID: "1000"
-      USER_GID: "1000"
-      # Nikt obcy nie założy konta. Konta dodaje admin w panelu.
-      FORGEJO__service__DISABLE_REGISTRATION: "true"
-      FORGEJO__server__DISABLE_SSH: "true"
-    volumes:
-      - forgejo:/data
-    ports:
-      - "3030:3000"
+  claude2:
+    <<: *agent
+    environment: { NUMER: "2", TOKEN_AGENTA: "${TOKEN_AGENTA_2:?}" }
+    volumes: ["konto2:/home/node", "praca2:/praca"]
+    networks: [siec2]
+
+networks:
+  siec1:
+  siec2:
 
 volumes:
-  gracz1:
-  gracz2:
-  forgejo:
+  dane:
+  konto1:
+  konto2:
+  praca1:
+  praca2:

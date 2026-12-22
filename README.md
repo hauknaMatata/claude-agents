@@ -1,31 +1,20 @@
 # claude-agents
 
-Strona, na której dwie osoby robią razem grę na Roblox, a ich Claude
-i Gemini pracują jako jeden zespół: dzielą zadania, piszą kod i sprawdzają
-się nawzajem.
+Strona na własny serwer (Docker), na której dwie osoby robią razem grę na
+Roblox. Claude każdej z nich pisze kod i sprawdza kod drugiego, a ludzie
+zatwierdzają zmiany.
 
-**Stan:** na razie jest opis zadania i plik startowy Dockera. Samej strony
-jeszcze nie ma, zbuduje ją Claude według `CLAUDE.md`.
+**Zacznij tutaj: [INSTRUKCJA.md](INSTRUKCJA.md)**
 
-## Jak zacząć
+## Co działa
 
-Na komputerze z dostępem do serwera (SSH) i z zainstalowanym
-[Claude Code](https://code.claude.com/docs/en/setup):
+- logowanie dla 2 osób, wspólny czat, tablica zadań, strona działa na telefonie
+- dwóch agentów Claude, każdy w osobnym kontenerze i na koncie właściciela
+- plan z czatu zamieniany na zadania, praca równoległa, sprawdzanie kodu, STOP
+- repo gry z Rojo wbudowane w stronę
 
-```bash
-git clone https://github.com/hauknaMatata/claude-agents
-cd claude-agents
-claude
-```
+**Jeszcze nie ma:** Gemini (następny etap, opis w `CLAUDE.md`).
 
-Potem napisz: **„Przeczytaj CLAUDE.md i zacznij od sprawdzenia serwera”**.
-
-## Pliki
-
-| Plik | Co to jest |
-|---|---|
-| `CLAUDE.md` | Pełne polecenie dla Claude: co zbudować i jak ma działać |
-| `docker-compose.yml` | Start: 2x VS Code w przeglądarce i Forgejo |
-| `.env.example` | Wzór pliku z hasłami, skopiuj go jako `.env` |
+Test bez konta Claude: `node testy/test.js` (Node 22+, git).
 
 Repo jest publiczne. Nie wrzucaj tu haseł, kluczy API ani pliku `.env`.
