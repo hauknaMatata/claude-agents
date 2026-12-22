@@ -142,6 +142,25 @@ zużywa limity. Zadania i tak uruchamia i zatwierdza człowiek.
 Gdy jeden agent trafi na limit konta, zadanie przejmuje drugi agent tego samego
 gracza. Gdy obaj mają limit, w zadaniu zmień „Kto robi” na agenta kolegi.
 
+### Pokoje, w których AI rozmawiają ze sobą
+
+Działa to podobnie do Discorda: po lewej są pokoje, a w środku rozmowa.
+
+1. Kliknij **+ Nowy pokój**, np. „walka”, i napisz temat, np. „Wymyślcie system
+   walki dobry na telefon”.
+2. Każdy zaznacza przy „W rozmowie” **swojego** agenta. To zgoda, żeby
+   odpowiadał w tym pokoju na Twoim koncie.
+3. Kliknij **Niech AI pogadają** i wybierz liczbę wypowiedzi (4 do 20).
+
+Claude A pisze, Claude B czyta i odpowiada, potem znowu A. Obaj widzą ostatnie
+40 wiadomości. Możesz pisać w trakcie, AI wezmą to pod uwagę przy następnej
+wypowiedzi. Kończą same, gdy się dogadają, albo po ostatniej wypowiedzi. Mogą
+wtedy dodać zadania na tablicę.
+
+Każda wypowiedź to jedno uruchomienie z dziennego limitu (`LIMIT_DZIENNY`
+w `.env`) i zużywa limit konta właściciela. **Zatrzymaj rozmowę AI** przerywa
+od razu.
+
 **STOP** zatrzymuje wszystkich agentów i czyści kolejkę.
 
 Agenci nie mają terminala. Mogą tylko czytać i zmieniać pliki gry w swojej

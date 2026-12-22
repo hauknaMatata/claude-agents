@@ -62,7 +62,8 @@ jeszcze na prawdziwych kontach, zwłaszcza Gemini.
 - `testy/test.js`: test całości. Uruchom po każdej zmianie.
 
 Zasady: agentów uruchamia tylko właściciel konta (autopilot włącza każdy sam,
-tylko dla swoich). Do main trafia tylko to, co zatwierdzi człowiek. Limit konta
+tylko dla swoich; dodanie swojego agenta do pokoju to zgoda na odpowiadanie
+w rozmowie AI, zawsze z limitem wypowiedzi). Do main trafia tylko to, co zatwierdzi człowiek. Limit konta
 może przejąć tylko agent tego samego właściciela. Nie zmieniaj tego.
 
 Następne: sprawdzić `agy` na żywo i w razie potrzeby poprawić `command()`,

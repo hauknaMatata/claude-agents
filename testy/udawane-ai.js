@@ -21,5 +21,6 @@ setTimeout(() => {
     else fs.appendFileSync('src/server/Sklep.server.luau', 'print("sklep <b>x</b>")\n');
     return fin('Zrobiłem sklep.');
   }
+  if (/Rozmawiasz tu z innymi AI/.test(p)) return fin(/Zostało wypowiedzi: 2\D/.test(p) && /KRÓTKO/.test(p) ? 'Ustalone.\nKONIEC' : 'Moje zdanie, widzę wiadomości: ' + (p.match(/Moje zdanie/g) || []).length);
   fin('Zróbmy sklep.\n\nZADANIE[1]: Sklep z mieczami | Zrób src/server/Sklep.server.luau\nZADANIE[2]: Okno sklepu | Zrób src/client/Sklep.client.luau');
 }, 600);

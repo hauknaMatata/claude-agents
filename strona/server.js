@@ -59,7 +59,7 @@ exit 0
 initRepo();
 
 // ---------- stan ----------
-let S = { msgs: [], tasks: [], nextTask: 1, nextMsg: 1, usage: {}, auto: {} };
+let S = { msgs: [], tasks: [], nextTask: 1, nextMsg: 1, usage: {}, auto: {}, rooms: [{ id: 1, name: 'ogólny', members: [] }] };
 if (fs.existsSync(STATE)) S = { ...S, ...JSON.parse(fs.readFileSync(STATE, 'utf8')) };
 for (const t of S.tasks) if (!agents[t.agent - 1]) t.agent -= 2; // Gemini wyłączone
 const nowId = () => crypto.randomBytes(9).toString('base64url');
@@ -70,10 +70,13 @@ function save() {
 }
 for (const t of S.tasks) if (t.status === 'working') { t.status = t.sha ? 'review' : 'todo'; note(t, 'Praca przerwana przez restart strony.'); }
 for (const t of S.tasks) t.reviewing = false;
+for (const r of S.rooms) { r.talk = null; r.members = r.members.filter(n => agents[n - 1]); }
 
-function say(who, text, kind = 'user') {
-  S.msgs.push({ id: S.nextMsg++, who, kind, text: String(text).slice(0, 20000), at: Date.now() });
-  if (S.msgs.length > 500) S.msgs.splice(0, S.msgs.length - 500);
+// Wiadomości bez pola room są z pokoju 1 (starsza wersja).
+const inRoom = id => S.msgs.filter(m => (m.room || 1) === id);
+function say(who, text, kind = 'user', room = 1) {
+  S.msgs.push({ id: S.nextMsg++, who, kind, room, text: String(text).slice(0, 20000), at: Date.now() });
+  const l = inRoom(room); if (l.length > 500) { const cut = l[l.length - 500].id; S.msgs = S.msgs.filter(m => (m.room || 1) !== room || m.id >= cut); }
 }
 function note(t, text, who = 'Strona') { t.notes.push({ who, text: String(text).slice(0, 20000), at: Date.now() }); }
 const today = () => new Date().toISOString().slice(0, 10);
@@ -84,19 +87,20 @@ const online = a => Date.now() - a.seen < 45e3;
 const limited = a => !!a.limit && Date.now() - a.limitAt < 5 * 3600e3;
 const ready = a => online(a) && a.login && !limited(a) && used(a.n) + a.queue.length < DAY_LIMIT;
 const streams = new Set();
-let timer = null;
-function view() {
+let timer = null, full = false;
+function view(all = true) {
   return {
-    msgs: S.msgs.slice(-200), tasks: S.tasks, maxRuns: MAX_RUNS, auto: S.auto,
+    ...(all ? {
+    msgs: S.rooms.flatMap(r => inRoom(r.id).slice(-150)), rooms: S.rooms, tasks: S.tasks, maxRuns: MAX_RUNS, auto: S.auto } : {}),
     agents: agents.map(a => ({
       n: a.n, name: a.name, kind: a.kind, owner: a.owner, ownerName: users[a.owner - 1].login, online: online(a), login: a.login, limit: limited(a) ? a.limit : '',
-      job: a.job && { kind: a.job.kind, task: a.job.task, since: a.job.started }, queued: a.queue.length, live: a.live.slice(-3000), used: used(a.n), dayLimit: DAY_LIMIT,
+      job: a.job && { kind: a.job.kind, task: a.job.task, room: a.job.room, since: a.job.started }, queued: a.queue.length, live: a.live.slice(-3000), used: used(a.n), dayLimit: DAY_LIMIT,
     })),
   };
 }
 function changed(persist = true) {
-  if (persist) save();
-  if (!timer) timer = setTimeout(() => { timer = null; const d = `data: ${JSON.stringify(view())}\n\n`; for (const r of streams) r.write(d); }, 150);
+  if (persist) { save(); full = true; } // bez zmian w danych wysyłamy tylko stan agentów
+  if (!timer) timer = setTimeout(() => { timer = null; const d = `data: ${JSON.stringify(view(full))}\n\n`; full = false; for (const r of streams) r.write(d); }, 150);
 }
 setInterval(() => changed(false), 15e3).unref();
 
@@ -111,22 +115,24 @@ function enqueue(n, job) {
 }
 function wake(a) { if (a.waiter) { const w = a.waiter; a.waiter = null; w(); } }
 const task = id => S.tasks.find(t => t.id === +id) || (() => { throw new Oops('Nie ma takiego zadania.', 404); })();
-const history = () => S.msgs.slice(-30).map(m => `${m.who}: ${m.text.slice(0, 3000)}`).join('\n\n');
+const room = id => S.rooms.find(r => r.id === +id) || (() => { throw new Oops('Nie ma takiego pokoju.', 404); })();
+const history = id => inRoom(id).slice(-40).map(m => `${m.who}: ${m.text.slice(0, 3000)}`).join('\n\n');
 const taskList = () => S.tasks.slice(-30).map(t => `#${t.id} [${t.status}] ${t.title} (${agentOf(t).name})`).join('\n') || '(brak)';
 
 function payload(a, j) {
   const base = { id: j.id, kind: j.kind, ms: JOB_MS };
   if (j.kind === 'chat') return { ...base, prompt:
-`Oto wspólny czat zespołu robiącego grę na Roblox. Odpowiedz krótko na ostatnią wiadomość od "${j.by}".
+`Oto pokój „${room(j.room).name}” na czacie zespołu robiącego grę na Roblox. Jesteś ${a.name}.
+${j.talk ? talkRules(room(j.room)) : `Odpowiedz krótko na ostatnią wiadomość od "${j.by}".`}
 
 Agenci: ${agents.map(x => `${x.n} = ${x.name}${ready(x) ? '' : ' (niedostępny)'}`).join(', ')}
 Zadania:
 ${taskList()}
 
 Czat:
-${history()}
+${history(j.room)}
 
-Możesz czytać pliki gry, ale nie możesz ich teraz zmieniać. Jeśli trzeba coś zbudować, podziel to na 1-6 małych, niezależnych zadań, które nie ruszają tych samych plików, i dopisz na końcu każde w osobnej linii dokładnie tak:
+Możesz czytać pliki gry, ale nie możesz ich teraz zmieniać. ${j.talk ? 'Dopiero gdy wszyscy się zgodzą, co zbudować, jeden z was dzieli' : 'Jeśli trzeba coś zbudować, podziel'} to na 1-6 małych, niezależnych zadań, które nie ruszają tych samych plików, i dopisuje na końcu każde w osobnej linii dokładnie tak:
 ZADANIE[numer agenta]: tytuł | dokładny opis, z nazwami plików
 Ludzie sami je uruchomią. Nie powtarzaj zadań, które już są na liście.` };
   const t = task(j.task);
@@ -149,6 +155,31 @@ Zmiany (diff względem main):
 ${diff(t).slice(0, 120000)}
 
 Pliki w bieżącym folderze są już po zmianach. Szukaj prawdziwych błędów: niedziałający kod, luki w RemoteEventach (serwer nie może ufać klientowi), brak zapisu danych, zgubione przypadki. Niczego nie zmieniaj. Odpowiedz krótko po polsku. Pierwsza linia to dokładnie "OCENA: OK" albo "OCENA: DO POPRAWY", potem lista problemów z plikiem i linią.` };
+}
+
+// ---------- rozmowa AI z AI ----------
+// Właściciel sam dodaje swojego agenta do pokoju i to jest jego zgoda na odpowiadanie.
+function talkRules(r) {
+  return `Rozmawiasz tu z innymi AI (${agents.filter(x => r.members.includes(x.n)).map(x => x.name).join(', ')}) i z ludźmi. Napisz swoją następną wypowiedź, tylko od siebie, najwyżej 120 słów. Odnieś się do tego, co napisali inni: dodaj coś nowego, zapytaj albo pokaż błąd. Nie przytakuj z grzeczności i nie powtarzaj. Wiadomości ludzi są najważniejsze. Zostało wypowiedzi: ${r.talk ? r.talk.left : 1}. Gdy temat jest wyczerpany, podsumuj ustalenia i w ostatniej linii napisz samo słowo KONIEC.`;
+}
+function endTalk(r, why) { if (!r.talk) return; r.talk = null; for (const a of agents) a.queue = a.queue.filter(j => !(j.talk && j.room === r.id)); say('Strona', why, 'info', r.id); }
+function nextTurn(r) {
+  const t = r.talk; if (!t) return;
+  if (t.left <= 0) return endTalk(r, 'Koniec rozmowy AI, wykorzystano wszystkie wypowiedzi.');
+  const l = agents.filter(a => r.members.includes(a.n) && ready(a));
+  if (l.length < 2) return endTalk(r, 'Rozmowa AI zatrzymana: potrzeba co najmniej dwóch dostępnych agentów.');
+  const a = l.find(x => x.n > t.last) || l[0];
+  t.last = a.n;
+  try { enqueue(a.n, { kind: 'chat', talk: t.id, room: r.id }); } catch (e) { endTalk(r, `Rozmowa AI zatrzymana: ${e.message}`); }
+}
+function talkDone(a, j, r, text) {
+  const x = S.rooms.find(y => y.id === j.room), t = x && x.talk;
+  if (!t || t.id !== j.talk) return;
+  if (r.stopped) return endTalk(x, 'Rozmowa AI zatrzymana.');
+  if (!r.ok) { if (++t.fails >= 3) return endTalk(x, 'Rozmowa AI zatrzymana po kilku błędach.'); return nextTurn(x); }
+  t.left--; if (!t.spoke.includes(a.n)) t.spoke.push(a.n);
+  if (/^\W*KONIEC\W*$/m.test(text) && t.spoke.length >= 2) return endTalk(x, 'AI zakończyły rozmowę.');
+  nextTurn(x);
 }
 
 // ---------- zlecenia i autopilot ----------
@@ -185,15 +216,16 @@ function finish(a, r) {
   if (r.login === false) a.login = false;
   const why = r.stopped ? 'Zatrzymane.' : text || 'Nieznany błąd.';
   if (j.kind === 'chat') {
-    if (!r.ok) say(a.name, `Nie udało się: ${why}`, 'error');
+    if (!r.ok) { if (!r.stopped || !j.talk) say(a.name, `Nie udało się: ${why}`, 'error', j.room); }
     else {
       const made = [];
       const clean = text.replace(/^[ \t*-]*ZADANIE\[(\d)\]:[ \t]*([^\n|]+)(?:\|[ \t]*([^\n]*))?$/gm, (_, n, title, desc) => {
         if (made.length < 6) made.push(newTask(title, desc || title, pickAgent(n, a.n), a.name));
         return '';
-      }).trim();
-      say(a.name, clean + (made.length ? `${clean ? '\n\n' : ''}Dodałem zadania: ${made.map(t => `#${t.id}`).join(', ')}. Uruchomcie je na tablicy.` : ''), 'agent');
+      }).replace(j.talk ? /^\W*KONIEC\W*$/m : /$^/, '').trim();
+      say(a.name, clean + (made.length ? `${clean ? '\n\n' : ''}Dodałem zadania: ${made.map(t => `#${t.id}`).join(', ')}. Uruchomcie je na tablicy.` : '') || '(bez treści)', 'agent', j.room);
     }
+    if (j.talk) talkDone(a, j, r, text);
   } else {
     const t = S.tasks.find(x => x.id === j.task);
     if (j.kind === 'task') {
@@ -216,6 +248,10 @@ function finish(a, r) {
   changed();
 }
 setInterval(() => { // agent zniknął albo wisi
+  for (const r of S.rooms) if (r.talk) { // rozmówca zniknął, zanim zaczął
+    const a = agents[r.talk.last - 1], k = a ? a.queue.length : 0;
+    if (a && !online(a)) { a.queue = a.queue.filter(j => j.talk !== r.talk.id); if (a.queue.length < k) { nextTurn(r); changed(); } }
+  }
   for (const a of agents) if (a.job && (Date.now() - a.seen > 90e3 || Date.now() - a.job.started > JOB_MS + 120e3)) finish(a, { ok: false, text: 'Agent przestał odpowiadać.' });
 }, 10e3).unref();
 
@@ -356,12 +392,43 @@ async function api(req, res, url) {
   const b = await body(req);
   if (p === '/api/logout') { sessions.delete(me.sid); return json(res, 200, {}, { 'set-cookie': 'sid=; Path=/; Max-Age=0' }); }
   if (p === '/api/chat') {
-    const text = String(b.text || '').trim(); if (!text) throw new Oops('Pusta wiadomość.');
+    const r = room(b.room || 1), text = String(b.text || '').trim(); if (!text) throw new Oops('Pusta wiadomość.');
     const a = b.agent ? agents[+b.agent - 1] : null;
     if (b.agent && (!a || a.owner !== me.n)) throw new Oops('Możesz pytać tylko swojego agenta.', 403);
-    say(me.login, text);
-    try { if (a) enqueue(a.n, { kind: 'chat', by: me.login }); } finally { changed(); }
+    say(me.login, text, 'user', r.id);
+    try { if (a && !r.talk) enqueue(a.n, { kind: 'chat', by: me.login, room: r.id }); } finally { changed(); }
     return json(res, 200, {});
+  }
+  if (p === '/api/rooms') {
+    const name = String(b.name || '').trim().replace(/^#/, '').slice(0, 40); if (!name) throw new Oops('Wpisz nazwę pokoju.');
+    if (S.rooms.length >= 20) throw new Oops('Może być najwyżej 20 pokoi.');
+    if (S.rooms.some(r => r.name.toLowerCase() === name.toLowerCase())) throw new Oops('Taki pokój już jest.');
+    const r = { id: Math.max(...S.rooms.map(x => x.id)) + 1, name, members: [], talk: null }; S.rooms.push(r);
+    say('Strona', `${me.login} utworzył pokój.`, 'info', r.id); changed(); return json(res, 200, { id: r.id });
+  }
+  const rm = /^\/api\/rooms\/(\d+)\/(join|talk|silence)$/.exec(p);
+  if (rm) {
+    const r = room(rm[1]);
+    if (rm[2] === 'join') {
+      const a = agents[+b.agent - 1]; if (!a || a.owner !== me.n) throw new Oops('Możesz dodać tylko swojego agenta.', 403);
+      const was = r.members.includes(a.n);
+      if (b.on && !was) { r.members.push(a.n); say('Strona', `${me.login} dodał do pokoju: ${a.name}.`, 'info', r.id); }
+      if (!b.on && was) {
+        r.members = r.members.filter(n => n !== a.n); say('Strona', `${me.login} zabrał z pokoju: ${a.name}.`, 'info', r.id);
+        const k = a.queue.length; a.queue = a.queue.filter(j => !(j.talk && j.room === r.id));
+        if (a.job && a.job.talk && a.job.room === r.id) stopJob(a); else if (a.queue.length < k) nextTurn(r);
+      }
+    }
+    if (rm[2] === 'talk') {
+      if (r.talk) throw new Oops('AI już tu rozmawiają.', 409);
+      if (r.members.filter(n => ready(agents[n - 1])).length < 2) throw new Oops('Potrzeba co najmniej dwóch dostępnych agentów w pokoju. Każdy dodaje swojego.');
+      if (!inRoom(r.id).some(m => m.kind === 'user')) throw new Oops('Najpierw napisz, o czym mają rozmawiać.');
+      const turns = Math.min(20, Math.max(2, parseInt(b.turns) || 6));
+      r.talk = { id: nowId(), left: turns, last: 0, spoke: [], fails: 0 };
+      say('Strona', `${me.login} zaczął rozmowę AI, najwyżej ${turns} wypowiedzi.`, 'info', r.id); nextTurn(r);
+    }
+    if (rm[2] === 'silence' && r.talk) { const t = r.talk.id; endTalk(r, `${me.login} zatrzymał rozmowę AI.`); for (const a of agents) if (a.job && a.job.talk === t) stopJob(a); }
+    changed(); return json(res, 200, {});
   }
   if (p === '/api/tasks') {
     if (!String(b.title || '').trim()) throw new Oops('Wpisz tytuł zadania.');
@@ -373,7 +440,7 @@ async function api(req, res, url) {
     try { for (const t of l) startTask(t); } finally { changed(); }
     return json(res, 200, {});
   }
-  if (p === '/api/stop') { for (const a of agents) { for (const j of a.queue) unqueue(j); a.queue = []; stopJob(a); } say('Strona', `${me.login} zatrzymał wszystkich agentów.`, 'info'); changed(); return json(res, 200, {}); }
+  if (p === '/api/stop') { for (const r of S.rooms) endTalk(r, 'Rozmowa AI zatrzymana.'); for (const a of agents) { for (const j of a.queue) unqueue(j); a.queue = []; stopJob(a); } say('Strona', `${me.login} zatrzymał wszystkich agentów.`, 'info'); changed(); return json(res, 200, {}); }
   m = /^\/api\/tasks\/(\d+)\/(start|stop|review|approve|reject|assign)$/.exec(p); if (!m) throw new Oops('Nie ma.', 404);
   const t = task(m[1]), act = m[2];
   const busy = t.status === 'working' || t.reviewing;

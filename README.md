@@ -11,6 +11,7 @@ a ludzie zatwierdzają zmiany.
 - logowanie dla 2 osób, wspólny czat, tablica zadań, strona działa na telefonie
 - do czterech agentów: Claude i Gemini obu graczy, każdy w osobnym kontenerze
 - plan z czatu zamieniany na zadania, praca równoległa, sprawdzanie kodu
+- pokoje, w których AI obu graczy same ze sobą rozmawiają
 - autopilot, przejmowanie zadań po limicie, STOP
 - repo gry z Rojo wbudowane w stronę
 
