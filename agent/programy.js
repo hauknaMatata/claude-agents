@@ -65,8 +65,9 @@ const gemini = {
       input: JSON.stringify({ event: 'user', message: { content: `${rules}\n\n${prompt}` } }) + '\n',
     };
   },
-  parse(e) {
-    if (e.type === 'result' || e.event === 'result') { const ok = e.status === 'SUCCESS'; return { result: { ok, text: ok ? e.response || '' : (typeof e.error === 'string' ? e.error : e.error?.message) || e.response || e.status || '' } }; }
+  parse(m) { // dane zdarzenia leżą poziom niżej: {event:'result', result:{status,...}}
+    const kind = m.event || m.type, e = m[kind] && typeof m[kind] === 'object' ? m[kind] : m;
+    if (kind === 'result') { const ok = e.status === 'SUCCESS'; return { result: { ok, text: ok ? e.response || '' : (typeof e.error === 'string' ? e.error : e.error?.message) || e.response || e.status || '' } }; }
     if (e.text_delta && e.step_type !== 'user_input') return { live: e.text_delta };
     if (e.step_type === 'tool' && e.state === 'ACTIVE') return { live: `\n[${e.tool_name || e.tool_info?.name || 'narzędzie'}]\n` };
     return {};

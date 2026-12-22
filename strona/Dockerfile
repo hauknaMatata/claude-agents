@@ -1,5 +1,8 @@
 FROM node:24-bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl unzip && rm -rf /var/lib/apt/lists/*
+# Sprawdzanie kodu gry. Gdy pobranie się nie uda, strona działa dalej i mówi, czego brakuje.
+COPY narzedzia.sh /tmp/
+RUN sh /tmp/narzedzia.sh
 WORKDIR /app
 COPY . .
 RUN mkdir /data && chown node:node /data

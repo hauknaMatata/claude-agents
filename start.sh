@@ -40,6 +40,9 @@ sed -i '/^COMPOSE_PROFILES=/d' .env
 P=; [ "$(val GEMINI)" = 1 ] && P=gemini
 [ "$(val CHATGPT)" = 1 ] && P="${P:+$P,}chatgpt"
 echo "COMPOSE_PROFILES=$P" >> .env
+# Najwyżej połowa procesora na jednego agenta
+grep -q '^CPU_AGENTA=' .env || echo "CPU_AGENTA=$(( $(nproc) > 3 ? $(nproc) / 2 : 1 ))" >> .env
+mkdir -p kopie; [ "$(id -u)" = 0 ] && chown 1000:1000 kopie
 echo "Buduję i uruchamiam. Pierwszy raz trwa kilka minut."
 if ! docker compose up -d --build --remove-orphans; then
   echo; echo "Coś poszło nie tak. Raport do wklejenia: sudo bash sprawdz.sh > raport.txt"

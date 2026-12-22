@@ -3,7 +3,7 @@
 # Przywrócenie:               sudo bash kopia.sh przywroc kopie/PLIK.tar.gz
 # Logowań do AI nie ma w kopii.
 set -euo pipefail
-cd "$(dirname "$0")"; umask 077; mkdir -p kopie
+cd "$(dirname "$0")"; mkdir -p kopie; umask 077
 zrob() {
   local f="kopie/$1-$(date +%F-%H%M%S).tar.gz"
   # chwilowy stop, żeby kopia była spójna

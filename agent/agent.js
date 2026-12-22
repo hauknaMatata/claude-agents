@@ -114,7 +114,12 @@ async function handle(job) {
   const conflicts = prepare(job);
   const extra = conflicts.length ? `\n\nNAJPIERW rozwiąż konflikty (znaczniki <<<<<<< ======= >>>>>>>) w plikach: ${conflicts.join(', ')}. Zachowaj sens obu wersji.` : '';
   const r = await run(job, extra);
-  if (!r.ok) { if (!r.stopped) r.login = loggedIn(true); return done({ id: job.id, ...r }); }
+  if (!r.ok) {
+    if (!r.stopped) r.login = loggedIn(true);
+    // Limit, STOP albo błąd: zapisz to, co już jest, żeby następna próba mogła dokończyć.
+    if (job.kind === 'task' && !conflicts.length) try { git('add', '-A'); if (git('status', '--porcelain')) { git('commit', '-qm', `Niedokończone: ${job.title}`); git('push', '-q', 'origin', `HEAD:refs/heads/${job.branch}`); r.partial = true; } } catch (e) { console.error('Nie zapisano części pracy:', String(e.stderr || e.message).slice(0, 300)); }
+    return done({ id: job.id, ...r });
+  }
   if (job.kind === 'task') {
     const left = conflicts.filter(f => { try { return /^(<{7}|>{7})/m.test(fs.readFileSync(path.join(REPO, f), 'utf8')); } catch { return false; } });
     if (left.length) return done({ id: job.id, ok: false, text: `Zostały nierozwiązane konflikty: ${left.join(', ')}. Spróbuj jeszcze raz.` });

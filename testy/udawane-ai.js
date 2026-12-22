@@ -16,15 +16,17 @@ if (fs.existsSync('.git')) throw Error('AI widzi repo git');
 const l1 = p.split('\n')[0];
 const fin = (t, is_error = false) => {
   if (X) { if (is_error) return out({ type: 'turn.failed', error: { message: t } }); out({ type: 'item.completed', item: { type: 'agent_message', text: t } }); return out({ type: 'turn.completed' }); }
-  out(G ? { type: 'result', status: is_error ? 'ERROR' : 'SUCCESS', [is_error ? 'error' : 'response']: t } : { type: 'result', subtype: 'success', is_error, result: t });
+  out(G ? { event: 'result', result: { conversation_id: 'x', status: is_error ? 'ERROR' : 'SUCCESS', [is_error ? 'error' : 'response']: t } } : { type: 'result', subtype: 'success', is_error, result: t });
 };
 const url = n => X ? new RegExp(`mcp_servers.${n}\\]\\nurl = "([^"]+)`).exec(fs.readFileSync(process.env.HOME + '/.codex/config.toml', 'utf8'))?.[1] : JSON.parse(a[a.indexOf('--mcp-config') + 1] || '{}').mcpServers?.[n]?.url;
 const mcp = async (n, method, params) => (await (await fetch(url(n), { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json()).result;
 if (X) out({ type: 'turn.started' });
-else out(G ? { type: 'step_update', step_type: 'agent_response', state: 'ACTIVE', text_delta: 'Myślę nad tym...' } : { type: 'stream_event', event: { delta: { type: 'text_delta', text: 'Myślę nad tym...' } } });
+else out(G ? { event: 'step_update', step_update: { conversation_id: 'x', step_index: 1, step_type: 'agent_response', state: 'ACTIVE', text_delta: 'Myślę nad tym...' } } : { type: 'stream_event', event: { delta: { type: 'text_delta', text: 'Myślę nad tym...' } } });
 setTimeout(async () => {
   if (/WISI/.test(l1)) return setInterval(() => {}, 1000);
-  if (/LIMIT/.test(l1) && !G && !X) return fin("You've hit your session limit", true);
+  if (/SAMLIMIT/.test(l1) && !/niedokończona/.test(p)) { fs.writeFileSync('src/server/Polowa.luau', '-- połowa\n'); return fin("You've hit your session limit", true); }
+  if (/SKLADNIA/.test(l1)) { fs.writeFileSync('src/server/Skladnia.server.luau', /parse_error/.test(p) ? 'print(1)\n' : 'local x = = 1\n'); return fin('Zrobione.'); }
+  if (/LIMIT/.test(l1) && !G && !X && !/SAMLIMIT/.test(l1)) return fin("You've hit your session limit", true);
   if (/STUDIO/.test(p) && !G && !X && a.includes('--mcp-config')) {
     const tools = (await mcp('studio', 'tools/list')).tools.map(t => t.name).join(',');
     const r = await mcp('studio', 'tools/call', { name: 'execute_luau', arguments: { code: 'print(1)' } });

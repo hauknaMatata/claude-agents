@@ -17,6 +17,8 @@ ukryj() {
   echo "== Kontenery"; docker compose ps -a --format '{{.Service}}: {{.Status}}' 2>&1
   P=$(sed -n 's/^PORT_STRONY=//p' .env 2>/dev/null)
   echo "== Strona"; curl -fsS -m 5 "http://127.0.0.1:${P:-8440}/zdrowie" 2>&1; echo
+  echo "== Sprawdzanie kodu gry"; docker compose exec -T strona sh -c 'selene --version || echo "brak Selene"; rojo --version || echo "brak Rojo"' 2>/dev/null </dev/null
+  echo "== Kopie"; ls -1t kopie 2>/dev/null | head -3
   echo "== Logowanie AI"
   for a in $(docker compose ps --services --status running 2>/dev/null | grep -v strona); do
     case "$a" in claude*) c='claude --version; claude auth status >/dev/null 2>&1';; gemini*) c='agy --version; [ -s ~/.klucz-gemini ] || agy login --status >/dev/null 2>&1';; *) c='codex --version; codex login status >/dev/null 2>&1';; esac

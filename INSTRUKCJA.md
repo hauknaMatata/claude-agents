@@ -168,6 +168,8 @@ Co warto wiedzieć:
 3. **Niech sprawdzi mój agent**: najlepiej AI innej firmy, np. kod Claude
    sprawdza Gemini albo ChatGPT.
 4. Są błędy? Właściciel zadania klika **Popraw** (najwyżej 3 razy).
+   Strona sama sprawdza każdy kod: Selene szuka błędów składni i literówek,
+   a Rojo próbuje złożyć projekt. Kodu z błędami nie zatwierdzisz przypadkiem.
 5. **Zatwierdź** dodaje kod do gry. Potem `git pull` i test w Studio.
 
 **Autopilot** (przełącznik u góry, każdy włącza go u siebie): Twoi agenci sami
@@ -175,7 +177,7 @@ sprawdzają gotowy kod, także kolegi, i sami poprawiają swoje błędy. Szybcie
 zużywa limity. Zadania i tak uruchamia i zatwierdza człowiek.
 
 Gdy jeden agent trafi na limit konta, zadanie przejmuje inny agent tego samego
-gracza. Gdy wszyscy jego agenci mają limit, w zadaniu zmień „Kto robi” na agenta kolegi.
+gracza. Praca jest zapisana, a taka próba się nie liczy. Gdy wszyscy jego agenci mają limit, w zadaniu zmień „Kto robi” na agenta kolegi.
 
 ### Ile komu zostało limitu
 
@@ -206,7 +208,8 @@ Każda wypowiedź to jedno uruchomienie z dziennego limitu (`LIMIT_DZIENNY`
 w `.env`) i zużywa limit konta właściciela. **Zatrzymaj rozmowę AI** przerywa
 od razu.
 
-**STOP** zatrzymuje wszystkich agentów i czyści kolejkę.
+**STOP** zatrzymuje wszystkich agentów, czyści kolejkę i wyłącza autopilota.
+To, co agent zdążył napisać, zostaje i kliknięcie **Dokończ** rusza od tego miejsca.
 
 Agenci nie mają terminala na serwerze. Mogą tylko czytać i zmieniać pliki gry w swojej
 kopii, a do głównej wersji trafia to, co zatwierdzi człowiek. Mogą też
@@ -238,6 +241,8 @@ Claude, który pomaga wam ze stroną.
 | Most: „Nie widzę Studio” | Otwórz Studio i sprawdź krok 6.2, potem uruchom Studio ponownie |
 | ChatGPT się nie buduje | W `.env` ustaw `CHATGPT=0`, potem `sudo bash start.sh` |
 | Gemini zgłasza zły model | Wpisz `MODEL_GEMINI` w `.env`, listę pokaże `sudo docker compose exec gemini1 agy models` |
+| „Brakuje: Selene” albo „Rojo” | Serwer nie pobrał narzędzia z GitHuba. Zbuduj ponownie: `sudo docker compose build --no-cache strona`, potem `sudo bash start.sh` |
+| Agent nagle się wyłącza | Pewnie brakło RAM-u. Zwiększ `RAM_AGENTA` w `.env`, potem `sudo bash start.sh` |
 | Port 8440 zajęty | Zmień `PORT_STRONY` w `.env`, potem `sudo docker compose up -d` |
 | „Zmiany kłócą się” | Kliknij **Popraw**, agent połączy obie wersje |
 | „Za dużo prób” | Poczekaj 5 minut |
@@ -263,7 +268,9 @@ sudo bash start.sh
 sudo docker compose down
 ```
 
-Kopię co noc ustawisz w TrueNAS: **System > Advanced Settings > Cron Jobs**,
+Raz dziennie strona sama zapisuje kopię `kopie/auto-DATA.tar.gz` (zostaje 14).
+Leży na tym samym serwerze, więc czasem skopiuj ją gdzie indziej. Ręczną kopię
+w nocy ustawisz w TrueNAS: **System > Advanced Settings > Cron Jobs**,
 polecenie `bash /mnt/PULA/apps/claude-agents/kopia.sh`, użytkownik `root`. Strona
 zatrzymuje się na kilka sekund, więc wybierz porę, gdy agenci nie pracują.
 Plik `.env` z hasłami zapisz osobno.

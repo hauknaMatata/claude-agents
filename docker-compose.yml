@@ -10,6 +10,9 @@ x-agent: &agent
     strona: { condition: service_healthy }
   security_opt: ["no-new-privileges:true"]
   cap_drop: [ALL]
+  mem_limit: ${RAM_AGENTA:-4g}
+  cpus: ${CPU_AGENTA:-1}
+  pids_limit: 512
 
 services:
   strona:
@@ -31,11 +34,14 @@ services:
       CHATGPT: ${CHATGPT:-0}
       LIMIT_DZIENNY: ${LIMIT_DZIENNY:-40}
       LIMIT_MINUT: ${LIMIT_MINUT:-15}
-    volumes: ["dane:/data"]
+    volumes: ["dane:/data", "./kopie:/kopie"]
     ports: ["${PORT_STRONY:-8440}:8080"]
     networks: [siec1, siec2, siec3, siec4, siec5, siec6]
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
+    mem_limit: 1g
+    cpus: ${CPU_AGENTA:-1}
+    pids_limit: 256
 
   # Każdy agent ma własny dysk z logowaniem i własną sieć, więc nie widzi drugiego.
   claude1:

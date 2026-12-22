@@ -62,6 +62,10 @@ Doszedł ChatGPT (oficjalny Codex CLI), limity kont i Roblox Studio przez MCP.
 - `agent/agent.js`: zlecenia i git. `agent/programy.js`: komendy, odczyt wyników
   i limitów każdego programu. `agent/mcp.js`: lokalny MCP z plikami i Studio.
   Repo git leży poza folderem, który widzi AI.
+- `strona/selene/`: nasza konfiguracja Selene. Gdy zabraknie w niej nazwy z Robloxa,
+  dopisz ją do `gra.yml`.
+- Na listę zadań idą skróty i same zmiany (`light()`, `patch()` w serwerze,
+  `apply()` na stronie). Szczegóły pobiera `/api/tasks/ID`.
 - `sprawdz.sh`: raport do szukania błędów, `kopia.sh`: kopie i przywracanie.
 - `testy/test.js`: test całości. Uruchom po każdej zmianie.
 

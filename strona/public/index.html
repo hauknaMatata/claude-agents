@@ -124,7 +124,13 @@ function sure(title,text,yes,f){$('ct').textContent=title;$('cx').textContent=te
 const go=async(p,b)=>{try{await api(p,b||{});return true}catch(e){toast(e.message)}};
 function showLogin(){es&&es.close();$('app').hidden=true;$('login').hidden=false;document.querySelectorAll('dialog[open]').forEach(d=>d.close())}
 try{seen=JSON.parse(localStorage.seen||'{}')}catch{}
-async function boot(){try{me=await api('me')}catch(e){if(!/Zaloguj/.test(e.message)){$('lost').hidden=false;return setTimeout(boot,3000)}$('lost').hidden=true;return showLogin()}$('lost').hidden=true;$('login').hidden=true;$('app').hidden=false;sig={};es=new EventSource('/api/events');es.onmessage=e=>{Object.assign(S,JSON.parse(e.data));if(S.rooms)draw()};es.onopen=()=>$('lost').hidden=true;es.onerror=()=>{$('lost').hidden=false;if(es.readyState===2)setTimeout(boot,3000)}}
+const full=new Map(); // pełne dane otwartych zadań
+function apply(d){const{taskUp,taskDel,msgNew,...o}=d;if(d.snap)full.clear();Object.assign(S,o);if(!S.tasks)return;
+ if(taskUp||taskDel){const m=new Map(S.tasks.map(t=>[t.id,t]));for(const t of taskUp||[])m.set(t.id,t);for(const i of taskDel||[])m.delete(i);S.tasks=[...m.values()].sort((a,b)=>a.id-b.id)}
+ if(msgNew){const top=S.msgs.length?S.msgs[S.msgs.length-1].id:0;S.msgs=S.msgs.concat(msgNew.filter(m=>m.id>top)).slice(-3000)}
+ if(o.rooms)S.msgs=S.msgs.filter(m=>S.rooms.some(r=>r.id===(m.room||1)))}
+async function load(t){const k=JSON.stringify(t);try{const d=await api('tasks/'+t.id);full.set(t.id,{k,d});if(open===t.id)detail()}catch(e){toast(e.message)}}
+async function boot(){try{me=await api('me')}catch(e){if(!/Zaloguj/.test(e.message)){$('lost').hidden=false;return setTimeout(boot,3000)}$('lost').hidden=true;return showLogin()}$('lost').hidden=true;$('login').hidden=true;$('app').hidden=false;sig={};es=new EventSource('/api/events');es.onmessage=e=>{apply(JSON.parse(e.data));if(S.rooms)draw()};es.onopen=()=>$('lost').hidden=true;es.onerror=()=>{$('lost').hidden=false;if(es.readyState===2)setTimeout(boot,3000)}}
 $('login').onsubmit=async e=>{e.preventDefault();try{await api('login',{login:$('l').value,haslo:$('h').value});$('h').value='';boot()}catch(x){toast(x.message)}};
 $('out').onclick=async()=>{await go('logout');showLogin()};
 $('stop').onclick=()=>go('stop');$('mine').onclick=()=>go('start-mine');$('auto').onchange=async e=>{if(!await go('auto',{on:e.target.checked}))e.target.checked=!e.target.checked};
@@ -172,24 +178,24 @@ function draw(){
  $('mine').hidden=!S.tasks.some(t=>t.status==='todo'&&ag(t.agent).owner===me.n);
  once('a',S.agents,()=>$('agents').replaceChildren(...[me.n,3-me.n].map(o=>{const l=S.agents.filter(a=>a.owner===o),t=E('section','team o'+o);t.append(E('h2','',o===me.n?'Twoja drużyna':'Drużyna '+l[0].ownerName),...l.map(a=>{const[c,s]=st(a),d=E('div',`ag ${c} o${o}`),x=E('div');x.append(E('b','',a.kind),E('span','s',s),...quota(a));if(a.job&&a.live&&a.job.kind!=='chat'){const v=E('div','live');v.append(E('div','',a.live.trim().slice(-600)));x.append(v)}d.append(bot(a),x);return d}));return t})));
  once('m',M,()=>{const b=$('msgs'),low=b.scrollHeight-b.scrollTop-b.clientHeight<80||!b.children.length;const real=M.some(m=>m.kind!=='info');b.replaceChildren(...M.map(m=>{if(m.kind==='info')return E('div','m info',m.text);const[f,o]=face(m.who),d=E('div',`m ${m.kind} ${o}`),x=E('div'),w=E('div','w',m.who);w.append(E('time','',hm(m.at)));x.append(w,md(m.text));d.append(f,x);return d}),...(real?[]:[hello()]));if(low)b.scrollTop=b.scrollHeight});typing();
- once('t',S.tasks,()=>{$('cols').replaceChildren(...COL.flatMap(([k,n])=>{const l=S.tasks.filter(t=>t.status===k);if(!l.length)return[];const old=k==='done'||k==='rejected';if(old)l.reverse();const c=E(old?'details':'div','col '+k);if(k==='done')c.open=true;c.append(E(old?'summary':'h3','',`${n} (${l.length})`),...l.map(t=>{const a=ag(t.agent),b=E('button','t '+k+(k==='working'?' work':'')),x=E('span');x.append(E('b','',t.title),E('small','',`#${t.id}, ${a.name}`+(t.reviewing?', trwa sprawdzanie':'')));if(k==='review'&&!t.reviewing&&t.verdict)x.append(E('small',t.verdict,t.verdict==='ok'?'Sprawdzone, można zatwierdzić':'Znaleziono błędy'));b.append(bot(a),x);b.onclick=()=>show(t.id);return b}));return[c]}));if(!S.tasks.length)$('cols').append(E('p','empty','Pusto. Napisz na czacie, co zrobić, albo dodaj zadanie.'))});
+ once('t',S.tasks,()=>{$('cols').replaceChildren(...COL.flatMap(([k,n])=>{const l=S.tasks.filter(t=>t.status===k);if(!l.length)return[];const old=k==='done'||k==='rejected';if(old)l.reverse();const c=E(old?'details':'div','col '+k);if(k==='done')c.open=true;c.append(E(old?'summary':'h3','',`${n} (${l.length})`),...l.map(t=>{const a=ag(t.agent),b=E('button','t '+k+(k==='working'?' work':'')),x=E('span');x.append(E('b','',t.title),E('small','',`#${t.id}, ${a.name}`+(t.reviewing?', AI sprawdza':t.checking?', sprawdzam kod':t.queued?', czeka w kolejce':t.partial?', niedokończone':'')));if(k==='review'&&!t.checking&&t.check===false)x.append(E('small','bad','Błędy w kodzie'));if(k==='review'&&!t.reviewing&&t.verdict&&t.check!==false)x.append(E('small',t.verdict,t.verdict==='ok'?'Sprawdzone, można zatwierdzić':'Znaleziono błędy'));b.append(bot(a),x);b.onclick=()=>show(t.id);return b}));return[c]}));if(!S.tasks.length)$('cols').append(E('p','empty','Pusto. Napisz na czacie, co zrobić, albo dodaj zadanie.'))});
  if(open)detail()}
 function show(id){open=id;shown=null;sig.d=null;$('fix').value='';$('dt').showModal();detail()}
-function detail(){const t=S.tasks.find(x=>x.id===open);if(!t)return $('dt').close();
+function detail(){const l=S.tasks.find(x=>x.id===open);if(!l)return $('dt').close();const c=full.get(l.id);if(!c||(c.k!==JSON.stringify(l)&&!c.w)){if(c)c.w=1;load(l)}const t={notes:[],desc:'',...(c?c.d:{}),...l};
  once('d',[t,S.agents.map(a=>a.queued)],()=>{$('tb').replaceChildren(bot(ag(t.agent)));$('tt').textContent=`#${t.id} ${t.title}`;$('dg').className=t.sha?'two':'';$('ts').textContent=`${COL.find(c=>c[0]===t.status)[1]}. Robi: ${ag(t.agent).name}. Uruchomienia: ${t.runs} z ${S.maxRuns}.`;$('td').textContent=t.desc;
- const busy=t.status==='working'||t.reviewing,closed=t.status==='done'||t.status==='rejected',mine=ag(t.agent).owner===me.n,B=(x,c,f,off)=>{const b=E('button','b '+c,x);b.onclick=f;b.disabled=!!off;return b},P=a=>`tasks/${t.id}/${a}`,o=[];
+ const busy=t.status==='working'||t.reviewing||t.checking,closed=t.status==='done'||t.status==='rejected',mine=ag(t.agent).owner===me.n,B=(x,c,f,off)=>{const b=E('button','b '+c,x);b.onclick=f;b.disabled=!!off;return b},P=a=>`tasks/${t.id}/${a}`,o=[];
  $('fixbox').hidden=busy||closed||!mine;
  if(busy)o.push(B('Zatrzymaj','r',()=>go(P('stop'))));
  else if(!closed){
-  if(t.status==='review')o.push(B('Zatwierdź','g',()=>go(P('approve'),{sha:shown}),shown!==t.sha));
-  if(mine)o.push(B(t.runs?'Popraw':'Uruchom',t.status==='todo'?'g':'',async()=>{if(await go(P('start'),{note:$('fix').value}))$('fix').value=''},t.runs>=S.maxRuns));
+  if(t.status==='review')o.push(t.check===false?B('Zatwierdź mimo błędów','rt',()=>sure('Zatwierdzić kod z błędami?','Automatyczne sprawdzanie znalazło błędy. Gra może się nie uruchomić.','Zatwierdź',()=>go(P('approve'),{sha:shown,force:true})),shown!==t.sha):B('Zatwierdź','g',()=>go(P('approve'),{sha:shown}),shown!==t.sha));
+  if(mine)o.push(B(t.status==='review'?'Popraw':t.partial?'Dokończ':'Uruchom',t.status==='todo'||t.check===false?'g':'',async()=>{if(await go(P('start'),{note:$('fix').value}))$('fix').value=''},t.runs>=S.maxRuns));
   else o.push(E('span','empty',`Uruchomić może tylko ${ag(t.agent).ownerName}, bo to jego konto.`));
-  if(t.sha)o.push(B('Niech sprawdzi mój agent','',()=>go(P('review'))));
+  if(t.status==='review')o.push(B('Niech sprawdzi mój agent','',()=>go(P('review'))));
   if(!t.runs&&!t.sha)o.push(B('Zmień','',()=>{form(t);$('dn').showModal()}),B('Usuń','rt',()=>sure('Usunąć zadanie?',`#${t.id} ${t.title}`,'Usuń',async()=>{if(await go(P('delete')))$('dt').close()})));
   else o.push(B('Odrzuć','rt',()=>go(P('reject'))))}
  else if(t.status==='done')o.push(B('Cofnij zmiany','',()=>sure('Cofnąć zmiany?',`Kod zadania #${t.id} zniknie z gry. Historia zostanie, a zmiany w samym Studio cofniesz osobno.`,'Cofnij',()=>go(P('revert')))));
  $('ta').replaceChildren(...o);$('asbox').hidden=busy||closed;$('as').replaceChildren(...opts(S.agents,t.agent));
- $('tn').replaceChildren(...t.notes.map(n=>{const[f,o]=n.who==='Strona'?[E('div','man','i'),'']:face(n.who),d=E('div','n '+o),x=E('div');x.append(E('b','',`${n.who}, ${hm(n.at)}`),md(n.text));d.append(f,x);return d}).reverse());
+ $('tn').replaceChildren(...t.notes.map(n=>{const[f,o]=n.who==='Strona'||n.who==='Sprawdzanie kodu'?[E('div','man','i'),'']:face(n.who),d=E('div','n '+o),x=E('div');x.append(E('b','',`${n.who}, ${hm(n.at)}`),md(n.text));d.append(f,x);return d}).reverse());
  $('diffbox').hidden=!t.sha;
  if(t.sha&&!busy&&shown!==t.sha)loadDiff(t.id)})}
 async function loadDiff(id){try{const r=await api(`tasks/${id}/diff`);if(open!==id)return;$('df').replaceChildren(...(r.diff||'Brak zmian.').split('\n').map(l=>E('span',/^(\+\+\+|---|@@|diff|index)/.test(l)?'h':l[0]==='+'?'a':l[0]==='-'?'d':'',l+'\n')));if(r.cut)$('df').append('… (ucięte, całość jest w repo)');shown=r.sha;sig.d=null;detail()}catch(e){toast(e.message)}}
