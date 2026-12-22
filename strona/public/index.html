@@ -1,78 +1,117 @@
 <!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Nasza gra</title>
+<meta name="theme-color" content="#2a3566"><title>Nasza gra</title>
 <style>
-:root{--bg:#14171c;--p:#1d2128;--p2:#272c35;--l:#363d49;--t:#eceff3;--m:#a2abb8;--a:#ffb52e;--ok:#56cf8f;--er:#ff7a6e;--i:#7db4ff;color-scheme:dark}
+@font-face{font-family:Rubik;src:url(fonts/rubik-latin-ext.woff2) format("woff2");font-weight:300 900;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20AB,U+2113}
+@font-face{font-family:Rubik;src:url(fonts/rubik-latin.woff2) format("woff2");font-weight:300 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212}
+:root{--bg:#1f2850;--p:#2a3566;--p2:#374480;--l:#46549a;--edge:#161d3f;--t:#f4f6ff;--m:#b9c3ec;--go:#5fe09a;--goe:#2f9e64;--er:#ff8a80;--ere:#a83b3b;--warn:#ffb648;--p1:#ffcf4a;--p2c:#6fd0ff;color-scheme:dark}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;height:100dvh;background:var(--bg);color:var(--t);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
+body{margin:0;height:100dvh;background:var(--bg);color:var(--t);font:400 16px/1.5 Rubik,system-ui,sans-serif}
 button,input,textarea,select{font:inherit;color:inherit}
-input,textarea,select{width:100%;background:var(--bg);border:1px solid var(--l);border-radius:8px;padding:10px 12px}
-textarea{resize:vertical}
-button{background:var(--p2);border:1px solid var(--l);border-radius:8px;padding:8px 14px;min-height:42px;cursor:pointer}
-button:hover{border-color:var(--m)}button.g{background:var(--a);border-color:var(--a);color:#1b1300;font-weight:650}button.r{color:var(--er)}
-button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:2px solid var(--a);outline-offset:2px}
-label{display:block;margin:12px 0 4px;color:var(--m);font-size:14px}
-h1,h2,h3{margin:0;line-height:1.25}h1{font-size:20px}h2{font-size:17px}
-#login{max-width:340px;margin:0 auto;padding:16vh 20px}#login button{width:100%;margin-top:20px}
-#app{height:100%;display:grid;grid-template:auto auto 1fr/190px minmax(0,6fr) minmax(0,5fr)}
-header{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--l)}header h1{flex:1}
-#agents{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border-bottom:1px solid var(--l)}
-.ag{padding:10px 16px;min-width:0}.ag{box-shadow:-1px -1px var(--l)}#agents{overflow:hidden}
-.ag b{display:block}.ag .s{color:var(--m);font-size:14px}.ag .s:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--m);margin-right:7px}
-.ag.on .s:before{background:var(--ok)}.ag.work .s:before{background:var(--a)}.ag.bad .s:before{background:var(--er)}
-.live{color:var(--m);font:12px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:52px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;margin-top:4px}
+input,textarea,select{width:100%;background:var(--edge);border:2px solid var(--l);border-radius:8px;padding:9px 12px}
+input::placeholder,textarea::placeholder{color:#8f9bcf}textarea{resize:vertical}
+input:focus,textarea:focus,select:focus{border-color:var(--go);outline:0}
+/* przycisk = klocek: ma krawędź i się wciska */
+.b{background:var(--p2);border:0;border-radius:8px;box-shadow:0 4px 0 var(--edge);padding:8px 14px;min-height:40px;font-weight:500;cursor:pointer;white-space:nowrap}
+.b:hover{background:#41509a}.b:active{transform:translateY(3px);box-shadow:0 1px 0 var(--edge)}
+.b.g{background:var(--go);box-shadow:0 4px 0 var(--goe);color:#06301a;font-weight:700}.b.g:hover{background:#7cecae}.b.g:active{box-shadow:0 1px 0 var(--goe)}
+.b.r{background:var(--er);box-shadow:0 4px 0 var(--ere);color:#3d0808;font-weight:700}.b.r:hover{background:#ffa198}.b.r:active{box-shadow:0 1px 0 var(--ere)}
+.b.rt{color:var(--er)}.b:disabled{opacity:.45;cursor:default;transform:none}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+label{display:block;margin:14px 0 5px;color:var(--m);font-size:14px}
+h1,h2,h3{margin:0;line-height:1.2}h1{font-size:21px;font-weight:800}h2{font-size:19px;font-weight:700}
+.o1{--c:var(--p1);--ci:#3b2a00}.o2{--c:var(--p2c);--ci:#00273b}
+.bot{flex:none;width:40px;height:40px;display:block}.bot .h{fill:var(--c,#8f9bcf)}.bot .k{fill:var(--ci,#1f2850)}.bot .an{stroke:var(--c,#8f9bcf);stroke-width:3;stroke-linecap:round}
+.off .bot,.bot.off{opacity:.45}.work .bot .e{animation:mr 2.4s infinite}@keyframes mr{0%,88%,100%{transform:scaleY(1)}94%{transform:scaleY(.1)}}.bot .e{transform-origin:20px 22px}
+.man{flex:none;width:40px;height:40px;border-radius:50%;background:var(--c,var(--p2));color:var(--ci,var(--t));display:grid;place-items:center;font-weight:800;font-size:18px}
+#login{max-width:360px;margin:0 auto;padding:13vh 20px 20px}#login .row{display:flex;gap:10px;margin-bottom:22px}#login .bot{width:46px;height:46px}#login h1{font-size:34px;font-weight:900}#login p{color:var(--m);margin:8px 0 18px}#login .b{width:100%;margin-top:22px}
+#app{height:100%;display:grid;grid-template:auto minmax(0,1fr)/272px minmax(0,1fr) minmax(280px,360px)}
+header{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:12px 18px 14px;background:var(--p)}header h1{margin-right:auto}
+.sw{display:flex;align-items:center;gap:9px;margin:0;color:var(--t);font-size:15px;cursor:pointer;min-height:40px}
+.sw input{appearance:none;width:44px;height:26px;border-radius:13px;background:var(--edge);border:2px solid var(--l);padding:0;margin:0;position:relative;cursor:pointer;flex:none}.sw input:after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:var(--m);transition:transform .15s}.sw input:checked{background:var(--goe);border-color:var(--go)}.sw input:checked:after{transform:translateX(18px);background:#fff}
+#stu.on:before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--go);margin-right:8px}
+#side{overflow:auto;padding:16px 12px;min-height:0;scrollbar-width:thin;scrollbar-color:var(--l) transparent}
+#rooms{margin-bottom:22px}
+:is(#rooms,#mr) button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:none;color:var(--m);padding:8px 10px;border-radius:8px;cursor:pointer;min-height:40px}
+:is(#rooms,#mr) button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+:is(#rooms,#mr) button:hover{color:var(--t)}:is(#rooms,#mr) button[aria-current=true]{background:var(--p2);color:var(--t);font-weight:600}
+:is(#rooms,#mr) .new{color:var(--t);font-weight:700}:is(#rooms,#mr) .new:after{content:"";width:10px;height:10px;border-radius:50%;background:var(--go)}
+.team{margin-bottom:20px}.team h2{font-size:16px;display:flex;align-items:center;gap:8px;padding:0 10px 6px}.team h2:before{content:"";width:14px;height:14px;border-radius:4px;background:var(--c)}
+.ag{display:flex;gap:11px;padding:9px 10px;border-radius:10px}.ag.work{background:var(--p)}.ag>div{flex:1;min-width:0}
+.ag b{font-weight:600;display:block;line-height:1.25}.ag .s{color:var(--m);font-size:13.5px;display:block;line-height:1.35}.ag.work .s{color:var(--c)}.ag.bad .s{color:var(--er)}
+/* limit konta = pasek energii z 10 kratek */
+.q{display:grid;grid-template-columns:1fr auto;column-gap:8px;font-size:12.5px;line-height:1.3;color:var(--m);margin-top:6px}.q b{display:inline;color:var(--t)}
+.q i{grid-column:1/-1;height:9px;margin-top:3px;border-radius:3px;background:var(--edge);overflow:hidden;position:relative}
+.q i:before{content:"";display:block;height:100%;width:var(--w);background:var(--go)}.q i:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),var(--bg) calc(10% - 2px) 10%)}
+.q.mid i:before{background:var(--warn)}.q.low i:before{background:var(--er)}
+.live{color:var(--m);font:12px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:52px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;margin-top:6px}
 #tabs{display:none}
-#chat{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--l)}
-#rooms{border-right:1px solid var(--l);padding:12px 8px;overflow:auto;min-height:0}
-#rooms button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--m);padding:7px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#rooms button[aria-current=true]{background:var(--p2);color:var(--t)}#rooms button.new{color:var(--t);font-weight:700}#rooms button.new:after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--a);margin-left:8px}
-#rh{padding:10px 16px;border-bottom:1px solid var(--l)}#rh .r{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}#rh h2{margin-right:auto}#rh .ck{flex:none;min-height:34px;font-size:14px}#rh select{width:auto;padding:7px 8px}#rh .o{color:var(--m);font-size:14px}
-.m{padding-left:46px;position:relative}.m .av{position:absolute;left:0;top:2px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;background:var(--p2);color:var(--t)}
-.m.c1 .av{background:#e8935f;color:#2a1000}.m.c2 .av{background:#c79bff;color:#1f0a3a}.m.c3 .av{background:#7db4ff;color:#04203f}.m.c4 .av{background:#5fd3c0;color:#00302a}
-.m.c1 .w{color:#f0a273}.m.c2 .w{color:#d0abff}.m.c3 .w{color:#8fbfff}.m.c4 .w{color:#6fdccb}.m.c5 .av{background:#f07fa8;color:#3a0018}.m.c6 .av{background:#c8d45a;color:#262b00}.m.c5 .w{color:#f595b8}.m.c6 .w{color:#d3de70}.m.info{padding-left:0}
-.q{display:grid;grid-template-columns:1fr auto;gap:0 8px;font-size:13px;color:var(--m);margin-top:5px}.q i{grid-column:1/-1;height:4px;border-radius:2px;background:var(--p2);overflow:hidden}.q i:before{content:"";display:block;height:100%;width:var(--w);background:var(--ok)}.q.mid i:before{background:var(--a)}.q.low i:before{background:var(--er)}
-code{display:block;background:var(--bg);border-radius:8px;padding:12px;font:14px/1.6 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;white-space:pre-wrap}#kod{font-size:26px;font-weight:700;letter-spacing:2px}ol{padding-left:22px}ol li{margin:10px 0}
-#stu.on{border-color:var(--ok)}
-#typ{padding:0 16px 8px;color:var(--m);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:110px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
-#msgs{flex:1;overflow:auto;padding:16px}
-.m{margin:0 0 16px;overflow-wrap:anywhere}.m .w{font-weight:650;font-size:14px}.m time{color:var(--m);font-weight:400;margin-left:8px;font-size:12px}
-.m .x{white-space:pre-wrap}.m.info{color:var(--m);font-size:14px}.m.error .x{color:var(--er)}
-#send{padding:12px 16px;border-top:1px solid var(--l)}#send .row{display:flex;gap:12px;align-items:center;margin-top:8px}
-.ck{display:flex;align-items:center;gap:8px;margin:0;flex:1;color:var(--t);min-height:42px}.ck input{width:20px;height:20px;accent-color:var(--a)}
-#board{overflow:auto;padding:16px;min-height:0}#board .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
-.col h3{font-size:14px;color:var(--m);font-weight:600;margin:18px 0 8px}
-.t{display:block;width:100%;text-align:left;background:var(--p);margin-bottom:8px;padding:10px 14px}.t span{display:block;color:var(--m);font-size:14px}.t .ok{color:var(--ok)}.t .bad{color:var(--er)}.top div{display:flex;gap:8px;flex-wrap:wrap}#who{width:auto;flex:1;min-width:0}.row label{margin:0}
+#chat{display:flex;flex-direction:column;min-height:0;min-width:0;background:#253061}
+#rh{padding:14px 20px;border-bottom:2px solid var(--bg);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+#rh h2{font-size:22px;font-weight:800;margin-right:auto}#rh select{width:auto;min-height:40px;padding:6px 8px}
+#rh .mem{display:flex;gap:4px;align-items:center;flex-wrap:wrap}#rh .mem>*{padding:4px;border-radius:10px;border:2px solid transparent;background:none;line-height:0;position:relative}
+#rh .mem button{cursor:pointer;border-color:var(--l);border-style:dashed}#rh .mem button[aria-pressed=true]{border:2px solid var(--go)}#rh .mem .bot{width:30px;height:30px}
+#msgs{flex:1;overflow:auto;padding:20px;scrollbar-width:thin;scrollbar-color:var(--l) transparent}
+.m{display:flex;gap:12px;margin:0 0 18px;overflow-wrap:anywhere;max-width:780px}.m>div:last-child{min-width:0;flex:1}
+.m .w{font-weight:600;color:var(--c,var(--t));line-height:1.3}.m time{color:var(--m);font-weight:400;margin-left:8px;font-size:12.5px}
+.m .x{margin-top:2px}.x p{margin:0 0 8px;white-space:pre-wrap}.x p:last-child{margin:0}.x ul{margin:0 0 8px;padding-left:20px}.x pre{max-height:320px}.x code{background:var(--edge);border-radius:4px;padding:1px 5px;font:.88em ui-monospace,Consolas,monospace}
+.m.info{color:var(--m);font-size:14px;margin:0 0 14px 52px;display:block}.m.error .x{color:var(--er)}
+#typ{padding:0 20px 10px}#typ .m{margin:0;color:var(--m)}#typ .x{max-height:72px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.start h2{font-size:26px;font-weight:800;margin-bottom:6px}.start p{color:var(--m);margin:0 0 16px;max-width:52ch}.start .b{display:block;margin-bottom:12px;white-space:normal;text-align:left}
+#send{padding:14px 20px 18px;background:var(--p)}#send .row{display:flex;gap:10px;align-items:center;margin-top:10px}#send textarea{resize:none;display:block}
+#who{width:auto;flex:1;min-width:0}.row label{margin:0}
+#board{overflow:auto;padding:18px 16px;min-height:0;scrollbar-width:thin;scrollbar-color:var(--l) transparent}
+#board .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center}#board .top h2{margin-right:auto;font-size:22px;font-weight:800}
+.col{margin-top:22px}.col h3,.col summary{font-size:15px;font-weight:600;color:var(--m);margin-bottom:10px}.col summary{cursor:pointer}
+.t{display:flex;gap:11px;align-items:center;width:100%;text-align:left;background:var(--p);border:0;border-radius:10px;box-shadow:0 4px 0 var(--edge);margin-bottom:12px;padding:11px 12px;cursor:pointer}
+.t:hover{background:var(--p2)}.t:active{transform:translateY(3px);box-shadow:0 1px 0 var(--edge)}.t .bot{width:34px;height:34px}.t>span{min-width:0;flex:1;overflow-wrap:anywhere}
+.t b{display:block;font-weight:600;line-height:1.3}.t small{display:block;color:var(--m);font-size:13.5px}.t .ok,.v.ok{color:var(--go)}.t .bad,.v.bad{color:var(--er)}
+.t.review{background:#33407c}.done .t,.rejected .t{box-shadow:none;background:none;border:2px solid var(--p2)}
 .empty{color:var(--m)}
-dialog{background:var(--p);color:var(--t);border:1px solid var(--l);border-radius:12px;width:min(860px,calc(100vw - 20px));max-height:calc(100dvh - 20px);padding:20px}
-dialog::backdrop{background:#000a}
-.acts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
-.desc,.n .x{white-space:pre-wrap;overflow-wrap:anywhere}.n{border-top:1px solid var(--l);padding:10px 0}.n b{font-size:14px;color:var(--a)}
-pre{background:var(--bg);border-radius:8px;padding:12px;overflow:auto;max-height:50vh;font:13px/1.5 ui-monospace,Consolas,monospace;margin:8px 0;tab-size:2}
-pre .a{color:var(--ok)}pre .d{color:var(--er)}pre .h{color:var(--i)}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--er);color:#250300;padding:10px 16px;border-radius:8px;max-width:90vw;z-index:9}
-@media(max-width:760px){header{flex-wrap:wrap}#agents{grid-template-columns:1fr 1fr}#app{grid-template:auto auto auto 1fr/minmax(0,1fr)}#app:not(.tz) #agents{display:none}#agents{max-height:45dvh;overflow:auto}header h1{display:none}header{justify-content:space-between;gap:6px!important}header button{padding:6px 9px;font-size:14px}header .ck{font-size:14px;gap:5px}#rh .r{gap:2px 10px}#rh button,#rh select{min-height:36px;padding:5px 10px}#txt{height:46px}#rooms{display:flex;border:0;border-bottom:1px solid var(--l);padding:6px 8px;gap:4px}#rooms button{width:auto;flex:none}#app.tz #rooms{display:none}#rh{padding:8px 12px}header,.ag{padding-left:12px;padding-right:12px}
-#tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--l)}#tabs button{border:0;border-radius:0;background:none;color:var(--m)}#tabs button[aria-selected=true]{color:var(--t);box-shadow:inset 0 -3px var(--a)}
-#chat{border:0}#app.tz #chat,#app:not(.tz) #board{display:none}.live{display:none}}
+dialog{background:var(--p);color:var(--t);border:0;border-radius:16px;box-shadow:0 8px 0 var(--edge);width:min(620px,calc(100vw - 20px));max-height:calc(100dvh - 28px);padding:24px}#dt{width:min(1080px,calc(100vw - 20px))}
+dialog::backdrop{background:#0d1330cc}dialog h2{font-size:23px;font-weight:800}
+.acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:20px 0 6px}
+#dt .hd{display:flex;gap:14px;align-items:flex-start}#dt .hd>div{flex:1;min-width:0}#dt .hd p{margin:4px 0 0}
+#dg{display:grid;grid-template-columns:minmax(0,1fr);gap:0 28px}#dg.two{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}#dg h3{font-size:16px;margin:20px 0 8px}
+.desc{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:16px}.n{display:flex;gap:11px;padding:12px 0;overflow-wrap:anywhere}.n>div:last-child{min-width:0;flex:1}.n .bot,.n .man{width:32px;height:32px;font-size:15px}.n b{color:var(--c,var(--m));font-weight:600;font-size:14.5px}
+pre,#sc{background:var(--edge);border-radius:8px;padding:14px;overflow:auto;font:13px/1.6 ui-monospace,Consolas,monospace;margin:8px 0;tab-size:2;white-space:pre}#df{max-height:62vh}#sc{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+pre .a{color:var(--go)}pre .d{color:var(--er)}pre .h{color:var(--p2c)}
+#kod{font-size:32px;font-weight:800;letter-spacing:3px;color:var(--go)}ol{padding-left:22px}ol li{margin:12px 0}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--er);color:#3d0808;font-weight:600;padding:12px 18px;border-radius:10px;box-shadow:0 4px 0 var(--ere);max-width:min(90vw,560px);z-index:9}
+@media(max-width:1080px){#app{grid-template-columns:232px minmax(0,1fr) 280px}header .full{display:none}}
+@media(max-width:860px){#app{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr)}header{padding:10px 12px 12px;gap:10px;justify-content:space-between}header h1{display:none}header .b{padding:7px 11px;font-size:14.5px}
+#tabs{display:grid;grid-template-columns:repeat(3,1fr);background:var(--p)}#tabs button{border:0;background:none;color:var(--m);padding:10px;font-weight:600;border-bottom:4px solid transparent}#tabs button[aria-selected=true]{color:var(--t);border-color:var(--go)}
+#app>section,#app>aside{display:none}#app[data-tab=chat] #chat{display:flex}#app[data-tab=board] #board,#app[data-tab=team] #side{display:block}
+#side #rooms{display:none}#rh{padding:10px 12px;gap:8px 10px}#rh h2{display:none}#rh:before{content:none}#mr{display:flex!important;overflow:auto;gap:4px;padding:8px 8px 0;scrollbar-width:none}#mr button{flex:none;width:auto!important}
+#msgs{padding:14px 12px}#send{padding:10px 12px 14px}#txt{height:46px}#send .row{gap:8px}.m{gap:10px}.m .bot,.m .man{width:34px;height:34px;font-size:16px}.m.info{margin-left:44px}#dg.two{grid-template-columns:minmax(0,1fr)}dialog{padding:18px}#side{padding:16px 10px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#mr{display:none}
 </style></head><body>
-<form id="login" hidden><h1>Nasza gra</h1><label for="l">Login</label><input id="l" autocomplete="username" required><label for="h">Hasło</label><input id="h" type="password" autocomplete="current-password" required><button class="g">Zaloguj</button></form>
-<div id="app" hidden>
-<header><h1>Nasza gra</h1><label class="ck" style="flex:none" title="Twoi agenci sami sprawdzają gotowy kod i poprawiają swoje błędy"><input type="checkbox" id="auto">Autopilot</label><button id="stu">Połącz Studio</button><button id="stop" class="r">STOP</button><button id="out">Wyloguj</button></header>
-<div id="agents"></div>
-<div id="tabs" role="tablist"><button role="tab" id="tc" aria-selected="true">Czat</button><button role="tab" id="tz" aria-selected="false">Zadania</button></div>
-<nav id="rooms" aria-label="Pokoje"></nav>
-<section id="chat" aria-label="Czat"><div id="rh"></div><div id="msgs" aria-live="polite"></div><div id="typ" hidden></div>
-<form id="send"><textarea id="txt" rows="2" aria-label="Wiadomość" placeholder="Np. zróbmy sklep z mieczami"></textarea><div class="row"><label for="who">Odpowiada</label><select id="who"></select><button class="g">Wyślij</button></div></form></section>
-<section id="board" aria-label="Zadania"><div class="top"><h2>Zadania</h2><div><button id="mine">Uruchom moje</button><button id="add">Dodaj zadanie</button></div></div><div id="cols"></div></section>
+<form id="login" hidden><div class="row" id="lb"></div><h1>Nasza gra</h1><p>Ty, kolega i wasza drużyna AI.</p><label for="l">Login</label><input id="l" autocomplete="username" required><label for="h">Hasło</label><input id="h" type="password" autocomplete="current-password" required><button class="b g">Zaloguj</button></form>
+<div id="app" data-tab="chat" hidden>
+<header><h1>Nasza gra</h1><label class="sw" title="Twoi agenci sami sprawdzają gotowy kod i poprawiają swoje błędy"><input type="checkbox" role="switch" id="auto">Autopilot</label><button id="stu" class="b">Połącz Studio</button><button id="stop" class="b r" title="Zatrzymuje wszystkich agentów">STOP</button><button id="out" class="b">Wyloguj</button></header>
+<div id="tabs" role="tablist"><button role="tab" data-t="chat" aria-selected="true">Czat</button><button role="tab" data-t="board" aria-selected="false">Zadania</button><button role="tab" data-t="team" aria-selected="false">Drużyna</button></div>
+<aside id="side" aria-label="Pokoje i drużyna"><nav id="rooms" aria-label="Pokoje"></nav><div id="agents"></div></aside>
+<section id="chat" aria-label="Czat"><nav id="mr" aria-label="Pokoje"></nav><div id="rh"></div><div id="msgs" aria-live="polite"></div><div id="typ" hidden></div>
+<form id="send"><textarea id="txt" rows="2" aria-label="Wiadomość" placeholder="Napisz do drużyny"></textarea><div class="row"><label for="who">Odpowiada</label><select id="who"></select><button class="b g">Wyślij</button></div></form></section>
+<section id="board" aria-label="Zadania"><div class="top"><h2>Zadania</h2><button id="add" class="b">Dodaj</button><button id="mine" class="b g">Uruchom moje</button></div><div id="cols"></div></section>
 </div>
-<dialog id="dn"><form id="nf"><h2>Nowe zadanie</h2><label for="nt">Tytuł</label><input id="nt" maxlength="150" required><label for="nd">Co dokładnie zrobić</label><textarea id="nd" rows="5" maxlength="8000"></textarea><label for="na">Kto robi</label><select id="na"></select><div class="acts"><button class="g">Dodaj</button><button type="button" id="nx">Anuluj</button></div></form></dialog>
-<dialog id="ds"><h2>Twoje Roblox Studio</h2><p id="ss"></p><div id="sp"><ol><li>Zainstaluj <b>Node.js LTS</b> z nodejs.org, jeśli go nie masz.</li><li>W Studio: <b>Assistant</b>, trzy kropki, <b>Manage MCP Servers</b>, włącz <b>Enable Studio as MCP server</b>.</li><li>W PowerShell na tym komputerze wklej:<code id="sc"></code></li><li>Gdy zapyta, wpisz kod (ważny 10 minut):<div id="kod"></div></li><li>Wybierz, czy AI może tylko oglądać, czy też zmieniać grę. Zostaw okno otwarte.</li></ol></div><p class="empty">Z Twojego Studio korzystają tylko Twoi agenci. Na czacie i przy sprawdzaniu kodu mogą tylko oglądać. Zmiany w Studio działają od razu, bez przycisku Zatwierdź.</p><div class="acts"><button id="sx" class="g">Zamknij</button><button id="so" class="r">Odłącz Studio</button></div></dialog>
-<dialog id="dr"><form id="rf"><h2>Nowy pokój</h2><label for="rn">Nazwa</label><input id="rn" maxlength="40" required placeholder="np. walka"><div class="acts"><button class="g">Utwórz</button><button type="button" id="rx">Anuluj</button></div></form></dialog>
-<dialog id="dt"><div style="display:flex;gap:12px;align-items:start"><h2 id="tt" style="flex:1"></h2><button id="tx">Zamknij</button></div><p id="ts" class="empty"></p><div id="td" class="desc"></div>
-<div id="fixbox"><label for="fix">Uwagi dla agenta (nieobowiązkowe)</label><textarea id="fix" rows="2"></textarea></div><div id="ta" class="acts"></div><div id="asbox"><label for="as">Kto robi</label><select id="as"></select></div><div id="diffbox" style="margin-top:18px"><h2>Zmiany w kodzie</h2><pre id="df"></pre></div><div id="tn"></div></dialog>
+<dialog id="dn"><form id="nf"><h2>Nowe zadanie</h2><label for="nt">Tytuł</label><input id="nt" maxlength="150" required><label for="nd">Co dokładnie zrobić</label><textarea id="nd" rows="5" maxlength="8000"></textarea><label for="na">Kto robi</label><select id="na"></select><div class="acts"><button class="b g">Dodaj</button><button class="b" type="button" id="nx">Anuluj</button></div></form></dialog>
+<dialog id="ds"><h2>Twoje Roblox Studio</h2><p id="ss"></p><div id="sp"><ol><li>Zainstaluj <b>Node.js LTS</b> z nodejs.org, jeśli go nie masz.</li><li>W Studio: <b>Assistant</b>, trzy kropki, <b>Manage MCP Servers</b>, włącz <b>Enable Studio as MCP server</b>.</li><li>W PowerShell na tym komputerze wklej:<code id="sc"></code></li><li>Gdy zapyta, wpisz kod (ważny 10 minut):<div id="kod"></div></li><li>Wybierz, czy AI może tylko oglądać, czy też zmieniać grę. Zostaw okno otwarte.</li></ol></div><p class="empty">Z Twojego Studio korzystają tylko Twoi agenci. Na czacie i przy sprawdzaniu kodu mogą tylko oglądać. Zmiany w Studio działają od razu, bez przycisku Zatwierdź.</p><div class="acts"><button id="sx" class="b g">Zamknij</button><button id="so" class="b r">Odłącz Studio</button></div></dialog>
+<dialog id="dr"><form id="rf"><h2>Nowy pokój</h2><label for="rn">Nazwa</label><input id="rn" maxlength="40" required placeholder="np. walka"><div class="acts"><button class="b g">Utwórz</button><button class="b" type="button" id="rx">Anuluj</button></div></form></dialog>
+<dialog id="dt"><div class="hd"><span id="tb"></span><div><h2 id="tt"></h2><p id="ts" class="empty"></p></div><button id="tx" class="b">Zamknij</button></div><div id="ta" class="acts"></div><div id="dg"><div><div id="td" class="desc"></div>
+<div id="fixbox"><label for="fix">Uwagi dla agenta (nieobowiązkowe)</label><textarea id="fix" rows="2"></textarea></div><div id="asbox"><label for="as">Kto robi</label><select id="as"></select></div><div id="tn"></div></div><div id="diffbox"><h3>Zmiany w kodzie</h3><pre id="df"></pre></div></div></dialog>
 <div id="toast" role="alert" hidden></div>
 <script>
 const $=i=>document.getElementById(i),E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+// Robot agenta: kolor = gracz, kształt = które AI.
+const NS='http://www.w3.org/2000/svg',SH={Claude:'<path class="an" d="M20 9V4"/><rect class="h" x="6" y="9" width="28" height="25" rx="5"/><g class="e"><rect class="k" x="12" y="17" width="5" height="9" rx="1.5"/><rect class="k" x="23" y="17" width="5" height="9" rx="1.5"/></g>',Gemini:'<path class="an" d="M12 10L8 4M28 10l4-6"/><rect class="h" x="5" y="10" width="30" height="23" rx="11"/><g class="e"><circle class="k" cx="14" cy="21.500" r="4"/><circle class="k" cx="26" cy="21.500" r="4"/></g>',ChatGPT:'<path class="an" d="M4 18v8M36 18v8"/><rect class="h" x="7" y="7" width="26" height="28" rx="5"/><g class="e"><rect class="k" x="11" y="16" width="18" height="8" rx="4"/></g><rect class="k" x="15" y="28" width="10" height="2.500" rx="1"/>'};
+function bot(a,cls){const e=document.createElementNS(NS,'svg');e.setAttribute('viewBox','0 0 40 40');e.setAttribute('class',`bot o${a.owner} ${cls||''}`);e.setAttribute('aria-hidden','true');e.innerHTML=SH[a.kind];return e}
+const face=who=>{const a=S.agents.find(x=>x.name===who);if(a)return[bot(a),'o'+a.owner];const o=S.agents.find(x=>x.ownerName===who);return[E('div','man'+(o?' o'+o.owner:''),who[0].toUpperCase()),o?'o'+o.owner:'']};
+// Prosty Markdown z odpowiedzi AI, budowany bezpiecznie z węzłów tekstowych.
+function md(text){const box=E('div','x');const inl=(el,t)=>{for(const p of t.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/))if(p)el.append(p[0]==='`'&&p.length>2?E('code','',p.slice(1,-1)):p.startsWith('**')&&p.length>4?E('strong','',p.slice(2,-2)):p);return el};
+ text.split(/```[\w-]*\n?/).forEach((c,i)=>{if(i%2)return box.append(E('pre','',c.replace(/\n$/,'')));let ul=null,buf=[];const fl=()=>{const t=buf.join('\n').trim();if(t)box.append(inl(E('p'),t));buf=[]};
+  for(const l of c.split('\n')){const m=/^\s*[-*]\s+(.+)/.exec(l);if(m){fl();if(!ul)box.append(ul=E('ul'));ul.append(inl(E('li'),m[1]))}else{ul=null;l.trim()?buf.push(l.replace(/^#+\s+/,'')):fl()}}fl()});return box}
 let me,S={},cur=1,seen={},turns='6',es,open=null,shown=null,sig={},tt;
 function toast(m){$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,6000);
  (document.querySelector('dialog[open]')||document.body).append($('toast'))}
@@ -87,7 +126,9 @@ $('out').onclick=async()=>{await go('logout');showLogin()};
 $('stop').onclick=()=>go('stop');$('mine').onclick=()=>go('start-mine');$('auto').onchange=async e=>{if(!await go('auto',{on:e.target.checked}))e.target.checked=!e.target.checked};
 $('who').onchange=()=>{try{localStorage.who=$('who').value}catch{}};$('as').onchange=()=>go(`tasks/${open}/assign`,{agent:+$('as').value});
 const opts=(l,v)=>l.map(a=>{const o=E('option','',a.name);o.value=a.n;o.selected=a.n===v;return o});
-$('tc').onclick=$('tz').onclick=e=>{const z=e.target.id==='tz';$('app').classList.toggle('tz',z);$('tz').setAttribute('aria-selected',z);$('tc').setAttribute('aria-selected',!z)};
+const tab=t=>{$('app').dataset.tab=t;for(const b of $('tabs').children)b.setAttribute('aria-selected',b.dataset.t===t);if(t==='chat')$('msgs').scrollTop=1e9};
+$('tabs').onclick=e=>e.target.dataset.t&&tab(e.target.dataset.t);
+$('lb').append(...[['Claude',1],['Gemini',2],['ChatGPT',1],['Claude',2]].map(([kind,owner])=>bot({kind,owner})));
 $('send').onsubmit=async e=>{e.preventDefault();const v=$('txt').value.trim();if(!v)return;$('txt').value='';if(!await go('chat',{text:v,room:cur,agent:+$('who').value})&&!S.msgs.some(m=>m.text===v))$('txt').value=v};
 $('txt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('send').requestSubmit()}};
 $('add').onclick=()=>{$('na').replaceChildren(...opts(S.agents,me.n));$('dn').showModal()};
@@ -97,39 +138,40 @@ const once=(k,v,f)=>{v=JSON.stringify(v);if(sig[k]!==v){sig[k]=v;f()}};
 const hm=t=>new Date(t).toLocaleTimeString('pl',{hour:'2-digit',minute:'2-digit'});
 const ag=n=>S.agents.find(a=>a.n===n);
 const COL=[['working','W trakcie'],['review','Do sprawdzenia'],['todo','Do zrobienia'],['done','Gotowe'],['rejected','Odrzucone']];
-function st(a){if(!a.online)return['bad','Kontener nie działa'];if(a.login===false)return['bad','Niezalogowany (krok 3)'];if(a.job)return['work',{chat:'Odpowiada na czacie',task:'Pisze zadanie #'+a.job.task,review:'Sprawdza zadanie #'+a.job.task}[a.job.kind]+(a.queued?`, w kolejce: ${a.queued}`:'')];if(a.limit)return['bad','Limit konta: '+a.limit];return['on',`Wolny, dziś ${a.used}/${a.dayLimit}`]}
+function st(a){if(!a.online)return['bad off','Kontener nie działa'];if(a.login===false)return['bad off','Niezalogowany (krok 3)'];if(a.job)return['work',{chat:'Odpowiada na czacie',task:'Pisze zadanie #'+a.job.task,review:'Sprawdza zadanie #'+a.job.task}[a.job.kind]+(a.queued?`, w kolejce: ${a.queued}`:'')];if(a.limit)return['bad','Limit konta: '+a.limit];return['on',`Czeka, dziś ${a.used} z ${a.dayLimit}`]}
 $('rx').onclick=()=>$('dr').close();$('sx').onclick=()=>$('ds').close();
 $('stu').onclick=async()=>{const s=S.studio[me.n];if(!s.on){try{$('kod').textContent=(await api('studio',{})).kod}catch(x){return toast(x.message)}$('sc').textContent=`irm ${location.origin}/most.js -OutFile most.js\nnode most.js ${location.origin}`}$('sp').hidden=s.on;stud();$('ds').showModal()};
 $('so').onclick=async()=>{if(await go('studio',{off:true}))$('ds').close()};
-function stud(){const s=S.studio[me.n];$('stu').textContent=s.on?'Studio połączone':'Połącz Studio';$('stu').className=s.on?'on':'';$('ss').textContent=s.on?(s.full?'Połączone. Agenci mogą oglądać i zmieniać grę.':'Połączone. Agenci mogą tylko oglądać.'):(s.paired?'Ten komputer był już połączony. Wystarczy znów uruchomić most, bez kodu.':'Jeszcze niepołączone.');$('so').hidden=!s.paired;if(s.on)$('sp').hidden=true}
-function when(t){const d=new Date(t),x=d.toDateString()===new Date().toDateString();return(x?'':d.toLocaleDateString('pl',{day:'numeric',month:'numeric'})+' ')+hm(t)}
+function stud(){const s=S.studio[me.n];$('stu').textContent=s.on?'Studio połączone':'Połącz Studio';$('stu').className=s.on?'b on':'b';$('ss').textContent=s.on?(s.full?'Połączone. Agenci mogą oglądać i zmieniać grę.':'Połączone. Agenci mogą tylko oglądać.'):(s.paired?'Ten komputer był już połączony. Wystarczy znów uruchomić most, bez kodu.':'Jeszcze niepołączone.');$('so').hidden=!s.paired;if(s.on)$('sp').hidden=true}
+function when(t){const d=new Date(t),x=d.toDateString()===new Date().toDateString();return x?hm(t):d.toLocaleDateString('pl',{day:'numeric',month:'numeric'})}
 function quota(a){if(!a.quota||!a.login)return[];if(!a.quota.rows.length)return[E('div','q','Limit konta: brak danych')];return a.quota.rows.map(r=>{const past=r.reset&&r.reset<Date.now(),d=E('div','q'+(r.left==null||past?'':r.left<=15?' low':r.left<=40?' mid':''));
- d.append(E('span','',r.left==null?r.name:past?`${r.name}: odnowiony`:`zostało ${r.left}%, ${r.name}`),E('span','',r.left==null?r.text:r.reset&&!past?'↻ '+when(r.reset):''));if(r.reset&&!past)d.title='Limit odnowi się '+new Date(r.reset).toLocaleString('pl');if(r.left!=null){const i=E('i');i.style.setProperty('--w',(past?100:r.left)+'%');d.append(i)}return d})}
+ const nm=E('span');r.left==null?nm.append(r.name):nm.append(E('b','',(past?100:r.left)+'%'),(/^(\d|tydz)/.test(r.name)?' na ':' ')+r.name);d.append(nm,E('span','',r.left==null?r.text:past?'odnowiony':r.reset?'odnowa '+when(r.reset):''));if(r.reset&&!past)d.title=`Zostało ${r.left}% limitu konta. Odnowi się `+new Date(r.reset).toLocaleString('pl');if(r.left!=null){const i=E('i');i.style.setProperty('--w',(past?100:r.left)+'%');d.append(i)}return d})}
 $('rf').onsubmit=async e=>{e.preventDefault();try{$('rn').dataset.v=$('rn').value.trim().replace(/^#/,'');const r=await api('rooms',{name:$('rn').value});$('rf').reset();$('dr').close();if(!S.rooms.some(x=>x.id===r.id))S.rooms.push({id:r.id,name:$('rn').dataset.v,members:[],talk:null});cur=r.id;sig={};draw()}catch(x){toast(x.message)}};
 function rooms(){const last={};for(const m of S.msgs)last[m.room||1]=m.id;if(!document.hidden)seen[cur]=last[cur]||0;try{localStorage.seen=JSON.stringify(seen)}catch{}
  const L=S.rooms.map(r=>[r.id,r.name,r.id!==cur&&(last[r.id]||0)>(seen[r.id]||0)]);
- once('r',[L,cur],()=>{const n=E('button','','+ Nowy pokój');n.onclick=()=>$('dr').showModal();$('rooms').replaceChildren(...L.map(([id,name,un])=>{const b=E('button',un?'new':'','# '+name);b.setAttribute('aria-current',id===cur);b.onclick=()=>{cur=id;sig={};$('msgs').replaceChildren();draw()};return b}),n)});
+ once('r',[L,cur],()=>{for(const box of[$('rooms'),$('mr')]){const n=E('button');n.append(E('span','','+ Nowy pokój'));n.onclick=()=>$('dr').showModal();box.replaceChildren(...L.map(([id,name,un])=>{const b=E('button',un?'new':'');b.append(E('span','','# '+name));b.setAttribute('aria-current',id===cur);b.onclick=()=>{cur=id;sig={};$('msgs').replaceChildren();draw()};return b}),n)}$('mr').className='';});
  const r=S.rooms.find(x=>x.id===cur)||S.rooms[0];cur=r.id;
- once('h',[r,S.agents.map(a=>a.name)],()=>{const box=E('div','r'),h=E('h2','','# '+r.name);box.append(h);
-  if(r.talk){const b=E('button','r','Zatrzymaj rozmowę AI');b.onclick=()=>go(`rooms/${r.id}/silence`);box.append(E('span','o','Zostało wypowiedzi: '+r.talk.left),b)}
-  else{const s=E('select');s.setAttribute('aria-label','Ile wypowiedzi');for(const n of['4','6','10','20']){const o=E('option','',n+' wypowiedzi');o.value=n;s.append(o)}s.value=turns;s.onchange=()=>turns=s.value;const b=E('button','','Niech AI pogadają');b.onclick=()=>go(`rooms/${r.id}/talk`,{turns:+turns});box.append(s,b)}
-  const m=E('div','r');m.append(E('span','o','W rozmowie:'));for(const a of S.agents){const on=r.members.includes(a.n);if(a.owner===me.n){const l=E('label','ck'),i=E('input');i.type='checkbox';i.checked=on;i.onchange=async()=>{if(!await go(`rooms/${r.id}/join`,{agent:a.n,on:i.checked}))i.checked=on};l.append(i,a.name);m.append(l)}else m.append(E('span','o',a.name+(on?' (jest)':' (nie ma)')))}
-  $('rh').replaceChildren(box,m)})}
-function typing(){const l=S.agents.filter(a=>a.job&&a.job.kind==='chat'&&a.job.room===cur),b=$('msgs'),low=b.scrollHeight-b.scrollTop-b.clientHeight<80;$('typ').hidden=!l.length;$('typ').replaceChildren(...l.map(a=>E('div','',`${a.name} pisze… ${a.live.trim().slice(-300)}`)));if(low)b.scrollTop=b.scrollHeight}
+ once('h',[r,S.agents.map(a=>a.name)],()=>{const mem=E('div','mem');for(const a of S.agents){const on=r.members.includes(a.n),mine=a.owner===me.n,b=E(mine?'button':'span');b.append(bot(a,on?'':'off'));b.title=mine?(on?`${a.name} bierze udział w rozmowach AI. Kliknij, żeby go zabrać.`:`Kliknij, żeby ${a.name} brał udział w rozmowach AI`):`${a.name}: ${on?'bierze udział':'nie bierze udziału, dodaje go '+a.ownerName}`;b.setAttribute('aria-label',b.title);if(mine){b.setAttribute('aria-pressed',on);b.onclick=()=>go(`rooms/${r.id}/join`,{agent:a.n,on:!on})}else b.setAttribute('role','img');mem.append(b)}
+  const out=[E('h2','','# '+r.name),mem];
+  if(r.talk){const b=E('button','b r',`Zatrzymaj rozmowę (${r.talk.left})`);b.title='Zostało wypowiedzi: '+r.talk.left;b.onclick=()=>go(`rooms/${r.id}/silence`);out.push(b)}
+  else{const s=E('select');s.setAttribute('aria-label','Ile wypowiedzi');for(const n of['4','6','10','20']){const o=E('option','','po '+n);o.textContent=n+' wypowiedzi';o.value=n;s.append(o)}s.value=turns;s.onchange=()=>turns=s.value;const b=E('button','b','Niech AI pogadają');b.onclick=()=>go(`rooms/${r.id}/talk`,{turns:+turns});out.push(s,b)}
+  $('rh').replaceChildren(...out)})}
+function typing(){const l=S.agents.filter(a=>a.job&&a.job.kind==='chat'&&a.job.room===cur),b=$('msgs'),low=b.scrollHeight-b.scrollTop-b.clientHeight<80;$('typ').hidden=!l.length;$('typ').replaceChildren(...l.map(a=>{const d=E('div','m work o'+a.owner),t=E('div'),x=E('div','x');x.append(E('div','',a.live.trim().slice(-300)));t.append(E('div','w',a.name+' pisze…'),x);d.append(bot(a),t);return d}));if(low)b.scrollTop=b.scrollHeight}
 document.addEventListener('visibilitychange',()=>S.rooms&&rooms());
+function hello(){const d=E('div','start');d.append(E('h2','','Co dziś budujemy?'),E('p','','Napisz pomysł, a wybrany agent rozpisze go na zadania dla całej drużyny.'));for(const t of['Zróbmy sklep z mieczami','Wymyślcie walkę wygodną na telefonie','Co już mamy w grze?']){const b=E('button','b',t);b.type='button';b.onclick=()=>{$('txt').value=t;$('txt').focus()};d.append(b)}return d}
 function draw(){
  stud();rooms();const M=S.msgs.filter(m=>(m.room||1)===cur);
  once('w',S.agents.map(a=>a.name),()=>{let v=me.n;try{v=+(localStorage.who??me.n)}catch{}const l=S.agents.filter(a=>a.owner===me.n);if(v&&!l.some(a=>a.n===v))v=me.n;$('who').replaceChildren(...opts([...l,{n:0,name:'Nikt, tylko wiadomość'}],v))});
  $('auto').checked=!!S.auto[me.n];const w=S.tasks.filter(t=>t.status==='review'&&!t.reviewing).length;document.title=(w?`(${w}) `:'')+'Nasza gra';
  $('mine').hidden=!S.tasks.some(t=>t.status==='todo'&&ag(t.agent).owner===me.n);
- once('a',S.agents,()=>$('agents').replaceChildren(...S.agents.map(a=>{const[c,s]=st(a),d=E('div','ag '+c);d.append(E('b','',a.name),E('span','s',s),...quota(a));if(a.job&&a.live&&a.job.kind!=='chat'){const l=E('div','live');l.append(E('div','',a.live.trim().slice(-600)));d.append(l)}return d})));
- once('m',M,()=>{const b=$('msgs'),low=b.scrollHeight-b.scrollTop-b.clientHeight<80||!b.children.length;b.replaceChildren(...(M.length?M.map(m=>{const g=S.agents.find(a=>a.name===m.who),d=E('div','m '+m.kind+(g?' c'+g.n:'')),w=E('div','w',m.who);w.append(E('time','',hm(m.at)));if(m.kind!=='info')d.append(E('div','av',g?g.kind[0]+g.ownerName[0].toUpperCase():m.who[0].toUpperCase()));d.append(w,E('div','x',m.text));return d}):[E('p','empty','Napisz, co chcecie zrobić w grze. Agent rozpisze to na zadania.')]));if(low)b.scrollTop=b.scrollHeight});typing();
- once('t',S.tasks,()=>{$('cols').replaceChildren(...COL.flatMap(([k,n])=>{const l=S.tasks.filter(t=>t.status===k);if(!l.length)return[];if(k==='done'||k==='rejected')l.reverse();const c=E('div','col');c.append(E('h3','',`${n} (${l.length})`),...l.map(t=>{const b=E('button','t',`#${t.id} ${t.title}`);b.append(E('span','',ag(t.agent).name+(t.reviewing?', trwa sprawdzanie':'')));if(k==='review'&&!t.reviewing&&t.verdict)b.append(E('span',t.verdict,t.verdict==='ok'?'Sprawdzone: OK':'Sprawdzone: do poprawy'));b.onclick=()=>show(t.id);return b}));return[c]}));if(!S.tasks.length)$('cols').append(E('p','empty','Nie ma jeszcze zadań.'))});
+ once('a',S.agents,()=>$('agents').replaceChildren(...[me.n,3-me.n].map(o=>{const l=S.agents.filter(a=>a.owner===o),t=E('section','team o'+o);t.append(E('h2','',o===me.n?'Twoja drużyna':'Drużyna '+l[0].ownerName),...l.map(a=>{const[c,s]=st(a),d=E('div',`ag ${c} o${o}`),x=E('div');x.append(E('b','',a.kind),E('span','s',s),...quota(a));if(a.job&&a.live&&a.job.kind!=='chat'){const v=E('div','live');v.append(E('div','',a.live.trim().slice(-600)));x.append(v)}d.append(bot(a),x);return d}));return t})));
+ once('m',M,()=>{const b=$('msgs'),low=b.scrollHeight-b.scrollTop-b.clientHeight<80||!b.children.length;const real=M.some(m=>m.kind!=='info');b.replaceChildren(...M.map(m=>{if(m.kind==='info')return E('div','m info',m.text);const[f,o]=face(m.who),d=E('div',`m ${m.kind} ${o}`),x=E('div'),w=E('div','w',m.who);w.append(E('time','',hm(m.at)));x.append(w,md(m.text));d.append(f,x);return d}),...(real?[]:[hello()]));if(low)b.scrollTop=b.scrollHeight});typing();
+ once('t',S.tasks,()=>{$('cols').replaceChildren(...COL.flatMap(([k,n])=>{const l=S.tasks.filter(t=>t.status===k);if(!l.length)return[];const old=k==='done'||k==='rejected';if(old)l.reverse();const c=E(old?'details':'div','col '+k);if(k==='done')c.open=true;c.append(E(old?'summary':'h3','',`${n} (${l.length})`),...l.map(t=>{const a=ag(t.agent),b=E('button','t '+k+(k==='working'?' work':'')),x=E('span');x.append(E('b','',t.title),E('small','',`#${t.id}, ${a.name}`+(t.reviewing?', trwa sprawdzanie':'')));if(k==='review'&&!t.reviewing&&t.verdict)x.append(E('small',t.verdict,t.verdict==='ok'?'Sprawdzone, można zatwierdzić':'Znaleziono błędy'));b.append(bot(a),x);b.onclick=()=>show(t.id);return b}));return[c]}));if(!S.tasks.length)$('cols').append(E('p','empty','Pusto. Napisz na czacie, co zrobić, albo dodaj zadanie.'))});
  if(open)detail()}
 function show(id){open=id;shown=null;sig.d=null;$('fix').value='';$('dt').showModal();detail()}
 function detail(){const t=S.tasks.find(x=>x.id===open);if(!t)return;
- once('d',[t,S.agents.map(a=>a.queued)],()=>{$('tt').textContent=`#${t.id} ${t.title}`;$('ts').textContent=`${COL.find(c=>c[0]===t.status)[1]}. Robi: ${ag(t.agent).name}. Uruchomienia: ${t.runs} z ${S.maxRuns}.`;$('td').textContent=t.desc;
- const busy=t.status==='working'||t.reviewing,closed=t.status==='done'||t.status==='rejected',mine=ag(t.agent).owner===me.n,B=(x,c,f,off)=>{const b=E('button',c,x);b.onclick=f;b.disabled=!!off;return b},P=a=>`tasks/${t.id}/${a}`,o=[];
+ once('d',[t,S.agents.map(a=>a.queued)],()=>{$('tb').replaceChildren(bot(ag(t.agent)));$('tt').textContent=`#${t.id} ${t.title}`;$('dg').className=t.sha?'two':'';$('ts').textContent=`${COL.find(c=>c[0]===t.status)[1]}. Robi: ${ag(t.agent).name}. Uruchomienia: ${t.runs} z ${S.maxRuns}.`;$('td').textContent=t.desc;
+ const busy=t.status==='working'||t.reviewing,closed=t.status==='done'||t.status==='rejected',mine=ag(t.agent).owner===me.n,B=(x,c,f,off)=>{const b=E('button','b '+c,x);b.onclick=f;b.disabled=!!off;return b},P=a=>`tasks/${t.id}/${a}`,o=[];
  $('fixbox').hidden=busy||closed||!mine;
  if(busy)o.push(B('Zatrzymaj','r',()=>go(P('stop'))));
  else if(!closed){
@@ -137,9 +179,9 @@ function detail(){const t=S.tasks.find(x=>x.id===open);if(!t)return;
   if(mine)o.push(B(t.runs?'Popraw':'Uruchom',t.status==='todo'?'g':'',async()=>{if(await go(P('start'),{note:$('fix').value}))$('fix').value=''},t.runs>=S.maxRuns));
   else o.push(E('span','empty',`Uruchomić może tylko ${ag(t.agent).ownerName}, bo to jego konto.`));
   if(t.sha)o.push(B('Niech sprawdzi mój agent','',()=>go(P('review'))));
-  o.push(B('Odrzuć','r',()=>go(P('reject'))))}
+  o.push(B('Odrzuć','rt',()=>go(P('reject'))))}
  $('ta').replaceChildren(...o);$('asbox').hidden=busy||closed;$('as').replaceChildren(...opts(S.agents,t.agent));
- $('tn').replaceChildren(...t.notes.map(n=>{const d=E('div','n');d.append(E('b','',`${n.who}, ${hm(n.at)}`),E('div','x',n.text));return d}).reverse());
+ $('tn').replaceChildren(...t.notes.map(n=>{const[f,o]=n.who==='Strona'?[E('div','man','i'),'']:face(n.who),d=E('div','n '+o),x=E('div');x.append(E('b','',`${n.who}, ${hm(n.at)}`),md(n.text));d.append(f,x);return d}).reverse());
  $('diffbox').hidden=!t.sha;
  if(t.sha&&!busy&&shown!==t.sha)loadDiff(t.id)})}
 async function loadDiff(id){try{const r=await api(`tasks/${id}/diff`);if(open!==id)return;$('df').replaceChildren(...(r.diff||'Brak zmian.').split('\n').map(l=>E('span',/^(\+\+\+|---|@@|diff|index)/.test(l)?'h':l[0]==='+'?'a':l[0]==='-'?'d':'',l+'\n')));if(r.cut)$('df').append('… (ucięte, całość jest w repo)');shown=r.sha;sig.d=null;detail()}catch(e){toast(e.message)}}

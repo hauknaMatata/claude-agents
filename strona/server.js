@@ -541,11 +541,13 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/zdrowie') return json(res, 200, { ok: true });
     if (/^\/git\/gra\.git\//.test(url.pathname)) return gitHttp(req, res, url);
     if (url.pathname.startsWith('/agent/') && req.method === 'POST') return await agentApi(req, res, url);
+    const font = /^\/fonts\/(rubik-latin(?:-ext)?\.woff2)$/.exec(url.pathname);
+    if (font) { res.writeHead(200, { 'content-type': 'font/woff2', 'cache-control': 'public, max-age=31536000' }); return res.end(fs.readFileSync(path.join(__dirname, 'public', 'fonts', font[1]))); }
     if (url.pathname.startsWith('/most/') && req.method === 'POST') return await mostApi(req, res, url);
     if (url.pathname === '/most.js' && req.method === 'GET') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' }); return res.end(MOST); }
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (url.pathname === '/' && req.method === 'GET') {
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" });
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" });
       return res.end(HTML);
     }
     throw new Oops('Nie ma takiej strony.', 404);
