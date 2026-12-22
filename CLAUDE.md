@@ -62,6 +62,7 @@ Doszedł ChatGPT (oficjalny Codex CLI), limity kont i Roblox Studio przez MCP.
 - `agent/agent.js`: zlecenia i git. `agent/programy.js`: komendy, odczyt wyników
   i limitów każdego programu. `agent/mcp.js`: lokalny MCP z plikami i Studio.
   Repo git leży poza folderem, który widzi AI.
+- `sprawdz.sh`: raport do szukania błędów, `kopia.sh`: kopie i przywracanie.
 - `testy/test.js`: test całości. Uruchom po każdej zmianie.
 
 Zasady: agentów uruchamia tylko właściciel konta (autopilot włącza każdy sam,

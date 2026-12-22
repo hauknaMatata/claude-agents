@@ -33,6 +33,9 @@ if (new Set(agents.map(a => a.token)).size !== agents.length) { console.error('K
 const agentOf = t => A(t.agent);
 const pickAgent = (v, d) => (A(v) ? +v : d);
 
+const sha = s => crypto.createHash('sha256').update(String(s)).digest();
+const passMark = n => sha('sesja:' + users[n - 1].pass).toString('hex').slice(0, 16); // zmiana hasła wylogowuje
+
 // ---------- repo gry ----------
 const GENV = { ...process.env, GIT_AUTHOR_NAME: 'Strona', GIT_AUTHOR_EMAIL: 'strona@localhost', GIT_COMMITTER_NAME: 'Strona', GIT_COMMITTER_EMAIL: 'strona@localhost' };
 const git = (...a) => execFileSync('git', ['-C', REPO, ...a], { env: GENV, encoding: 'utf8', maxBuffer: 64e6, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -323,9 +326,21 @@ async function mostApi(req, res, url) {
   return json(res, 200, q || {});
 }
 
+// Cofa zatwierdzone zadanie nowym commitem, historia zostaje.
+function revert(t, by) {
+  const main = git('rev-parse', 'refs/heads/main'), w = fs.mkdtempSync(path.join(DATA, 'cofnij-'));
+  const g = (...a) => execFileSync('git', ['-C', w, ...a], { env: GENV, encoding: 'utf8', stdio: 'pipe' }).trim();
+  try {
+    git('worktree', 'add', '-q', '--detach', '--force', w, main);
+    try { g('revert', '--no-commit', '-m', '1', t.merged); g('commit', '-q', '--allow-empty', '-m', `Cofnięcie zadania #${t.id}: ${t.title}\n\nCofnął: ${by}`); }
+    catch { throw new Oops('Nie da się cofnąć automatycznie, bo późniejsze zadania zmieniły te same miejsca. Dodaj nowe zadanie z opisem, co usunąć.', 409); }
+    git('update-ref', 'refs/heads/main', g('rev-parse', 'HEAD'), main);
+  } finally { fs.rmSync(w, { recursive: true, force: true }); try { git('worktree', 'prune'); } catch {} }
+}
+
 // ---------- logowanie ----------
-const sessions = new Map();
-const sha = s => crypto.createHash('sha256').update(String(s)).digest();
+const sessions = new Map(Object.entries(S.sessions || {}).filter(([, v]) => v.exp > Date.now() && users[v.n - 1]?.login === v.login && v.p === passMark(v.n)));
+const keepSessions = () => { S.sessions = Object.fromEntries([...sessions].filter(([, v]) => v.exp > Date.now()).slice(-40)); };
 const same = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
 const fails = new Map();
 function guard(ip) { const f = fails.get(ip); if (f && f.n >= 8 && Date.now() < f.until) throw new Oops('Za dużo prób. Poczekaj 5 minut.', 429); }
@@ -339,9 +354,9 @@ function checkUser(login, pass, ip) {
 }
 function sessionOf(req) {
   const m = /(?:^|;\s*)sid=([\w-]+)/.exec(req.headers.cookie || '');
-  const s = m && sessions.get(m[1]);
+  const id = m && sha(m[1]).toString('hex'), s = m && sessions.get(id);
   if (!s || s.exp < Date.now()) return null;
-  return { ...s, sid: m[1] };
+  return { ...s, sid: id };
 }
 function basic(req) {
   const m = /^Basic (.+)$/.exec(req.headers.authorization || ''); if (!m) return null;
@@ -432,7 +447,7 @@ async function api(req, res, url) {
   if (p === '/api/login' && req.method === 'POST') {
     const b = await body(req); const u = checkUser(b.login || '', b.haslo || '', req.socket.remoteAddress);
     if (!u) throw new Oops('Zły login albo hasło.', 401);
-    const sid = crypto.randomBytes(32).toString('base64url'); sessions.set(sid, { n: u.n, login: u.login, exp: Date.now() + 14 * 864e5 });
+    const sid = crypto.randomBytes(32).toString('base64url'); sessions.set(sha(sid).toString('hex'), { n: u.n, login: u.login, p: passMark(u.n), exp: Date.now() + 14 * 864e5 }); keepSessions(); save();
     return json(res, 200, { n: u.n, login: u.login }, { 'set-cookie': `sid=${sid}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${14 * 86400}` });
   }
   const me = sessionOf(req); if (!me) throw new Oops('Zaloguj się.', 401);
@@ -441,11 +456,15 @@ async function api(req, res, url) {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
     res.write(`data: ${JSON.stringify(view())}\n\n`); streams.add(res); req.on('close', () => streams.delete(res)); return;
   }
+  if (p === '/api/gra.zip' && req.method === 'GET') {
+    res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="gra.zip"', 'cache-control': 'no-store' });
+    const z = spawn('git', ['-C', REPO, 'archive', '--format=zip', '--prefix=gra/', 'main']); z.stdout.pipe(res); z.on('error', () => res.destroy()); return;
+  }
   let m = /^\/api\/tasks\/(\d+)\/diff$/.exec(p);
   if (m && req.method === 'GET') { const t = task(m[1]); const d = diff(t); return json(res, 200, { sha: t.sha, diff: d.slice(0, 400000), cut: d.length > 400000 }); }
   if (req.method !== 'POST') throw new Oops('Nie ma.', 404);
   const b = await body(req);
-  if (p === '/api/logout') { sessions.delete(me.sid); return json(res, 200, {}, { 'set-cookie': 'sid=; Path=/; Max-Age=0' }); }
+  if (p === '/api/logout') { sessions.delete(me.sid); keepSessions(); save(); return json(res, 200, {}, { 'set-cookie': 'sid=; Path=/; Max-Age=0' }); }
   if (p === '/api/chat') {
     const r = room(b.room || 1), text = String(b.text || '').trim(); if (!text) throw new Oops('Pusta wiadomość.');
     const a = b.agent ? A(b.agent) : null;
@@ -461,9 +480,14 @@ async function api(req, res, url) {
     const r = { id: Math.max(...S.rooms.map(x => x.id)) + 1, name, members: [], talk: null }; S.rooms.push(r);
     say('Strona', `${me.login} utworzył pokój.`, 'info', r.id); changed(); return json(res, 200, { id: r.id });
   }
-  const rm = /^\/api\/rooms\/(\d+)\/(join|talk|silence)$/.exec(p);
+  const rm = /^\/api\/rooms\/(\d+)\/(join|talk|silence|delete)$/.exec(p);
   if (rm) {
     const r = room(rm[1]);
+    if (rm[2] === 'delete') {
+      if (r.id === 1) throw new Oops('Głównego pokoju nie da się usunąć.');
+      if (r.talk || agents.some(a => a.job?.room === r.id || a.queue.some(j => j.room === r.id))) throw new Oops('Najpierw zatrzymaj AI w tym pokoju.', 409);
+      S.rooms = S.rooms.filter(x => x !== r); S.msgs = S.msgs.filter(x => (x.room || 1) !== r.id); say('Strona', `${me.login} usunął pokój „${r.name}”.`, 'info');
+    }
     if (rm[2] === 'join') {
       const a = A(b.agent); if (!a || a.owner !== me.n) throw new Oops('Możesz dodać tylko swojego agenta.', 403);
       const was = r.members.includes(a.n);
@@ -502,7 +526,7 @@ async function api(req, res, url) {
     return json(res, 200, {});
   }
   if (p === '/api/stop') { for (const r of S.rooms) endTalk(r, 'Rozmowa AI zatrzymana.'); for (const a of agents) { for (const j of a.queue) unqueue(j); a.queue = []; stopJob(a); } say('Strona', `${me.login} zatrzymał wszystkich agentów.`, 'info'); changed(); return json(res, 200, {}); }
-  m = /^\/api\/tasks\/(\d+)\/(start|stop|review|approve|reject|assign)$/.exec(p); if (!m) throw new Oops('Nie ma.', 404);
+  m = /^\/api\/tasks\/(\d+)\/(start|stop|review|approve|reject|assign|edit|delete|revert)$/.exec(p); if (!m) throw new Oops('Nie ma.', 404);
   const t = task(m[1]), act = m[2];
   const busy = t.status === 'working' || t.reviewing;
   if (act === 'stop') {
@@ -510,7 +534,17 @@ async function api(req, res, url) {
     changed(); return json(res, 200, {});
   }
   if (busy) throw new Oops('Poczekaj, agent teraz nad tym pracuje.', 409);
+  if (act === 'revert') {
+    if (t.status !== 'done') throw new Oops('Cofnąć można tylko zatwierdzone zadanie.');
+    revert(t, me.login); t.status = 'rejected'; note(t, `Cofnął ${me.login}.`); say('Strona', `${me.login} cofnął zadanie #${t.id} „${t.title}”. Zniknęło z gry (git pull).`, 'info');
+    changed(); return json(res, 200, {});
+  }
   if (t.status === 'done' || t.status === 'rejected') throw new Oops('To zadanie jest już zamknięte.', 409);
+  if (act === 'edit' || act === 'delete') {
+    if (t.runs || t.sha) throw new Oops('Agent już nad tym pracował. Dopisz uwagi i kliknij „Popraw” albo odrzuć zadanie.');
+    if (act === 'delete') S.tasks = S.tasks.filter(x => x !== t);
+    else { if (!String(b.title || '').trim()) throw new Oops('Wpisz tytuł zadania.'); t.title = String(b.title).trim().slice(0, 150); t.desc = String(b.desc || '').trim().slice(0, 8000); }
+  }
   if (act === 'assign') t.agent = pickAgent(b.agent, t.agent);
   if (act === 'start') {
     if (me.n !== agentOf(t).owner) throw new Oops(`Tego agenta może uruchomić tylko ${users[agentOf(t).owner - 1].login}, bo to jego konto.`, 403);

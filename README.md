@@ -14,6 +14,8 @@ a ludzie zatwierdzają zmiany.
 - pokoje, w których AI obu graczy same ze sobą rozmawiają
 - podgląd, ile komu zostało limitu konta
 - połączenie z Roblox Studio każdego gracza przez MCP
+- cofanie zatwierdzonych zmian i pobieranie kodu gry
+- `kopia.sh` (kopie i przywracanie) oraz `sprawdz.sh` (raport bez haseł)
 - autopilot, przejmowanie zadań po limicie, STOP
 - repo gry z Rojo wbudowane w stronę
 

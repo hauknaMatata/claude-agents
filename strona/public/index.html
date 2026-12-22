@@ -67,7 +67,7 @@ header{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:12px 18
 .t:hover{background:var(--p2)}.t:active{transform:translateY(3px);box-shadow:0 1px 0 var(--edge)}.t .bot{width:34px;height:34px}.t>span{min-width:0;flex:1;overflow-wrap:anywhere}
 .t b{display:block;font-weight:600;line-height:1.3}.t small{display:block;color:var(--m);font-size:13.5px}.t .ok,.v.ok{color:var(--go)}.t .bad,.v.bad{color:var(--er)}
 .t.review{background:#33407c}.done .t,.rejected .t{box-shadow:none;background:none;border:2px solid var(--p2)}
-.empty{color:var(--m)}
+.empty{color:var(--m)}#zip{margin-top:26px;font-size:14px}#zip a{color:var(--p2c)}
 dialog{background:var(--p);color:var(--t);border:0;border-radius:16px;box-shadow:0 8px 0 var(--edge);width:min(620px,calc(100vw - 20px));max-height:calc(100dvh - 28px);padding:24px}#dt{width:min(1080px,calc(100vw - 20px))}
 dialog::backdrop{background:#0d1330cc}dialog h2{font-size:23px;font-weight:800}
 .acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:20px 0 6px}
@@ -77,6 +77,7 @@ dialog::backdrop{background:#0d1330cc}dialog h2{font-size:23px;font-weight:800}
 pre,#sc{background:var(--edge);border-radius:8px;padding:14px;overflow:auto;font:13px/1.6 ui-monospace,Consolas,monospace;margin:8px 0;tab-size:2;white-space:pre}#df{max-height:62vh}#sc{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
 pre .a{color:var(--go)}pre .d{color:var(--er)}pre .h{color:var(--p2c)}
 #kod{font-size:32px;font-weight:800;letter-spacing:3px;color:var(--go)}ol{padding-left:22px}ol li{margin:12px 0}
+#lost{position:fixed;left:0;right:0;top:0;background:var(--warn);color:#3a2300;font-weight:600;text-align:center;padding:8px;z-index:8}
 #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--er);color:#3d0808;font-weight:600;padding:12px 18px;border-radius:10px;box-shadow:0 4px 0 var(--ere);max-width:min(90vw,560px);z-index:9}
 @media(max-width:1080px){#app{grid-template-columns:232px minmax(0,1fr) 280px}header .full{display:none}}
 @media(max-width:860px){#app{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr)}header{padding:10px 12px 12px;gap:10px;justify-content:space-between}header h1{display:none}header .b{padding:7px 11px;font-size:14.5px}
@@ -94,13 +95,15 @@ pre .a{color:var(--go)}pre .d{color:var(--er)}pre .h{color:var(--p2c)}
 <aside id="side" aria-label="Pokoje i drużyna"><nav id="rooms" aria-label="Pokoje"></nav><div id="agents"></div></aside>
 <section id="chat" aria-label="Czat"><nav id="mr" aria-label="Pokoje"></nav><div id="rh"></div><div id="msgs" aria-live="polite"></div><div id="typ" hidden></div>
 <form id="send"><textarea id="txt" rows="2" aria-label="Wiadomość" placeholder="Napisz do drużyny"></textarea><div class="row"><label for="who">Odpowiada</label><select id="who"></select><button class="b g">Wyślij</button></div></form></section>
-<section id="board" aria-label="Zadania"><div class="top"><h2>Zadania</h2><button id="add" class="b">Dodaj</button><button id="mine" class="b g">Uruchom moje</button></div><div id="cols"></div></section>
+<section id="board" aria-label="Zadania"><div class="top"><h2>Zadania</h2><button id="add" class="b">Dodaj</button><button id="mine" class="b g">Uruchom moje</button></div><div id="cols"></div><p id="zip"><a href="/api/gra.zip" download>Pobierz kod gry (zip)</a></p></section>
 </div>
-<dialog id="dn"><form id="nf"><h2>Nowe zadanie</h2><label for="nt">Tytuł</label><input id="nt" maxlength="150" required><label for="nd">Co dokładnie zrobić</label><textarea id="nd" rows="5" maxlength="8000"></textarea><label for="na">Kto robi</label><select id="na"></select><div class="acts"><button class="b g">Dodaj</button><button class="b" type="button" id="nx">Anuluj</button></div></form></dialog>
+<dialog id="dn"><form id="nf"><h2 id="nh"></h2><label for="nt">Tytuł</label><input id="nt" maxlength="150" required><label for="nd">Co dokładnie zrobić</label><textarea id="nd" rows="5" maxlength="8000"></textarea><div id="nw"><label for="na">Kto robi</label><select id="na"></select></div><div class="acts"><button id="ns" class="b g">Dodaj</button><button class="b" type="button" id="nx">Anuluj</button></div></form></dialog>
 <dialog id="ds"><h2>Twoje Roblox Studio</h2><p id="ss"></p><div id="sp"><ol><li>Zainstaluj <b>Node.js LTS</b> z nodejs.org, jeśli go nie masz.</li><li>W Studio: <b>Assistant</b>, trzy kropki, <b>Manage MCP Servers</b>, włącz <b>Enable Studio as MCP server</b>.</li><li>W PowerShell na tym komputerze wklej:<code id="sc"></code></li><li>Gdy zapyta, wpisz kod (ważny 10 minut):<div id="kod"></div></li><li>Wybierz, czy AI może tylko oglądać, czy też zmieniać grę. Zostaw okno otwarte.</li></ol></div><p class="empty">Z Twojego Studio korzystają tylko Twoi agenci. Na czacie i przy sprawdzaniu kodu mogą tylko oglądać. Zmiany w Studio działają od razu, bez przycisku Zatwierdź.</p><div class="acts"><button id="sx" class="b g">Zamknij</button><button id="so" class="b r">Odłącz Studio</button></div></dialog>
 <dialog id="dr"><form id="rf"><h2>Nowy pokój</h2><label for="rn">Nazwa</label><input id="rn" maxlength="40" required placeholder="np. walka"><div class="acts"><button class="b g">Utwórz</button><button class="b" type="button" id="rx">Anuluj</button></div></form></dialog>
 <dialog id="dt"><div class="hd"><span id="tb"></span><div><h2 id="tt"></h2><p id="ts" class="empty"></p></div><button id="tx" class="b">Zamknij</button></div><div id="ta" class="acts"></div><div id="dg"><div><div id="td" class="desc"></div>
 <div id="fixbox"><label for="fix">Uwagi dla agenta (nieobowiązkowe)</label><textarea id="fix" rows="2"></textarea></div><div id="asbox"><label for="as">Kto robi</label><select id="as"></select></div><div id="tn"></div></div><div id="diffbox"><h3>Zmiany w kodzie</h3><pre id="df"></pre></div></div></dialog>
+<dialog id="dc"><h2 id="ct"></h2><p id="cx"></p><div class="acts"><button id="cy" class="b r"></button><button id="cn" class="b">Anuluj</button></div></dialog>
+<div id="lost" role="status" hidden>Brak połączenia ze stroną. Próbuję połączyć ponownie…</div>
 <div id="toast" role="alert" hidden></div>
 <script>
 const $=i=>document.getElementById(i),E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
@@ -117,10 +120,11 @@ function toast(m){$('toast').textContent=m;$('toast').hidden=false;clearTimeout(
  (document.querySelector('dialog[open]')||document.body).append($('toast'))}
 async function api(p,b){const r=await fetch('/api/'+p,b?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}:{});const j=await r.json().catch(()=>({error:'Brak połączenia ze stroną.'}));
  if(!r.ok){if(r.status===401&&p!=='login')showLogin();throw Error(j.error)}return j}
+function sure(title,text,yes,f){$('ct').textContent=title;$('cx').textContent=text;$('cy').textContent=yes;$('cy').onclick=()=>{$('dc').close();f()};$('dc').showModal()}
 const go=async(p,b)=>{try{await api(p,b||{});return true}catch(e){toast(e.message)}};
 function showLogin(){es&&es.close();$('app').hidden=true;$('login').hidden=false;document.querySelectorAll('dialog[open]').forEach(d=>d.close())}
 try{seen=JSON.parse(localStorage.seen||'{}')}catch{}
-async function boot(){try{me=await api('me')}catch{return showLogin()}$('login').hidden=true;$('app').hidden=false;sig={};es=new EventSource('/api/events');es.onmessage=e=>{Object.assign(S,JSON.parse(e.data));if(S.rooms)draw()};es.onerror=()=>{if(es.readyState===2)setTimeout(boot,3000)}}
+async function boot(){try{me=await api('me')}catch(e){if(!/Zaloguj/.test(e.message)){$('lost').hidden=false;return setTimeout(boot,3000)}$('lost').hidden=true;return showLogin()}$('lost').hidden=true;$('login').hidden=true;$('app').hidden=false;sig={};es=new EventSource('/api/events');es.onmessage=e=>{Object.assign(S,JSON.parse(e.data));if(S.rooms)draw()};es.onopen=()=>$('lost').hidden=true;es.onerror=()=>{$('lost').hidden=false;if(es.readyState===2)setTimeout(boot,3000)}}
 $('login').onsubmit=async e=>{e.preventDefault();try{await api('login',{login:$('l').value,haslo:$('h').value});$('h').value='';boot()}catch(x){toast(x.message)}};
 $('out').onclick=async()=>{await go('logout');showLogin()};
 $('stop').onclick=()=>go('stop');$('mine').onclick=()=>go('start-mine');$('auto').onchange=async e=>{if(!await go('auto',{on:e.target.checked}))e.target.checked=!e.target.checked};
@@ -131,9 +135,10 @@ $('tabs').onclick=e=>e.target.dataset.t&&tab(e.target.dataset.t);
 $('lb').append(...[['Claude',1],['Gemini',2],['ChatGPT',1],['Claude',2]].map(([kind,owner])=>bot({kind,owner})));
 $('send').onsubmit=async e=>{e.preventDefault();const v=$('txt').value.trim();if(!v)return;$('txt').value='';if(!await go('chat',{text:v,room:cur,agent:+$('who').value})&&!S.msgs.some(m=>m.text===v))$('txt').value=v};
 $('txt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('send').requestSubmit()}};
-$('add').onclick=()=>{$('na').replaceChildren(...opts(S.agents,me.n));$('dn').showModal()};
-$('nx').onclick=()=>$('dn').close();$('tx').onclick=()=>$('dt').close();$('dt').onclose=()=>{open=null;shown=null};
-$('nf').onsubmit=async e=>{e.preventDefault();if(await go('tasks',{title:$('nt').value,desc:$('nd').value,agent:+$('na').value})){$('nf').reset();$('dn').close()}};
+let editing=null;const form=(t)=>{editing=t?t.id:null;$('nh').textContent=t?'Zmień zadanie':'Nowe zadanie';$('ns').textContent=t?'Zapisz':'Dodaj';$('nt').value=t?t.title:'';$('nd').value=t?t.desc:'';$('nw').hidden=!!t};
+$('add').onclick=()=>{form();$('na').replaceChildren(...opts(S.agents,me.n));$('dn').showModal()};
+$('cn').onclick=()=>$('dc').close();$('nx').onclick=()=>$('dn').close();$('tx').onclick=()=>$('dt').close();$('dt').onclose=()=>{open=null;shown=null};
+$('nf').onsubmit=async e=>{e.preventDefault();if(await go(editing?`tasks/${editing}/edit`:'tasks',{title:$('nt').value,desc:$('nd').value,agent:+$('na').value})){$('nf').reset();$('dn').close()}};
 const once=(k,v,f)=>{v=JSON.stringify(v);if(sig[k]!==v){sig[k]=v;f()}};
 const hm=t=>new Date(t).toLocaleTimeString('pl',{hour:'2-digit',minute:'2-digit'});
 const ag=n=>S.agents.find(a=>a.n===n);
@@ -155,6 +160,7 @@ function rooms(){const last={};for(const m of S.msgs)last[m.room||1]=m.id;if(!do
   const out=[E('h2','','# '+r.name),mem];
   if(r.talk){const b=E('button','b r',`Zatrzymaj rozmowę (${r.talk.left})`);b.title='Zostało wypowiedzi: '+r.talk.left;b.onclick=()=>go(`rooms/${r.id}/silence`);out.push(b)}
   else{const s=E('select');s.setAttribute('aria-label','Ile wypowiedzi');for(const n of['4','6','10','20']){const o=E('option','','po '+n);o.textContent=n+' wypowiedzi';o.value=n;s.append(o)}s.value=turns;s.onchange=()=>turns=s.value;const b=E('button','b','Niech AI pogadają');b.onclick=()=>go(`rooms/${r.id}/talk`,{turns:+turns});out.push(s,b)}
+  if(r.id!==1&&!r.talk){const b=E('button','b rt','Usuń pokój');b.onclick=()=>sure('Usunąć pokój?',`Pokój „${r.name}” i cała rozmowa znikną na zawsze.`,'Usuń',async()=>{if(await go(`rooms/${r.id}/delete`)){cur=1;sig={};draw()}});out.push(b)}
   $('rh').replaceChildren(...out)})}
 function typing(){const l=S.agents.filter(a=>a.job&&a.job.kind==='chat'&&a.job.room===cur),b=$('msgs'),low=b.scrollHeight-b.scrollTop-b.clientHeight<80;$('typ').hidden=!l.length;$('typ').replaceChildren(...l.map(a=>{const d=E('div','m work o'+a.owner),t=E('div'),x=E('div','x');x.append(E('div','',a.live.trim().slice(-300)));t.append(E('div','w',a.name+' pisze…'),x);d.append(bot(a),t);return d}));if(low)b.scrollTop=b.scrollHeight}
 document.addEventListener('visibilitychange',()=>S.rooms&&rooms());
@@ -169,7 +175,7 @@ function draw(){
  once('t',S.tasks,()=>{$('cols').replaceChildren(...COL.flatMap(([k,n])=>{const l=S.tasks.filter(t=>t.status===k);if(!l.length)return[];const old=k==='done'||k==='rejected';if(old)l.reverse();const c=E(old?'details':'div','col '+k);if(k==='done')c.open=true;c.append(E(old?'summary':'h3','',`${n} (${l.length})`),...l.map(t=>{const a=ag(t.agent),b=E('button','t '+k+(k==='working'?' work':'')),x=E('span');x.append(E('b','',t.title),E('small','',`#${t.id}, ${a.name}`+(t.reviewing?', trwa sprawdzanie':'')));if(k==='review'&&!t.reviewing&&t.verdict)x.append(E('small',t.verdict,t.verdict==='ok'?'Sprawdzone, można zatwierdzić':'Znaleziono błędy'));b.append(bot(a),x);b.onclick=()=>show(t.id);return b}));return[c]}));if(!S.tasks.length)$('cols').append(E('p','empty','Pusto. Napisz na czacie, co zrobić, albo dodaj zadanie.'))});
  if(open)detail()}
 function show(id){open=id;shown=null;sig.d=null;$('fix').value='';$('dt').showModal();detail()}
-function detail(){const t=S.tasks.find(x=>x.id===open);if(!t)return;
+function detail(){const t=S.tasks.find(x=>x.id===open);if(!t)return $('dt').close();
  once('d',[t,S.agents.map(a=>a.queued)],()=>{$('tb').replaceChildren(bot(ag(t.agent)));$('tt').textContent=`#${t.id} ${t.title}`;$('dg').className=t.sha?'two':'';$('ts').textContent=`${COL.find(c=>c[0]===t.status)[1]}. Robi: ${ag(t.agent).name}. Uruchomienia: ${t.runs} z ${S.maxRuns}.`;$('td').textContent=t.desc;
  const busy=t.status==='working'||t.reviewing,closed=t.status==='done'||t.status==='rejected',mine=ag(t.agent).owner===me.n,B=(x,c,f,off)=>{const b=E('button','b '+c,x);b.onclick=f;b.disabled=!!off;return b},P=a=>`tasks/${t.id}/${a}`,o=[];
  $('fixbox').hidden=busy||closed||!mine;
@@ -179,7 +185,9 @@ function detail(){const t=S.tasks.find(x=>x.id===open);if(!t)return;
   if(mine)o.push(B(t.runs?'Popraw':'Uruchom',t.status==='todo'?'g':'',async()=>{if(await go(P('start'),{note:$('fix').value}))$('fix').value=''},t.runs>=S.maxRuns));
   else o.push(E('span','empty',`Uruchomić może tylko ${ag(t.agent).ownerName}, bo to jego konto.`));
   if(t.sha)o.push(B('Niech sprawdzi mój agent','',()=>go(P('review'))));
-  o.push(B('Odrzuć','rt',()=>go(P('reject'))))}
+  if(!t.runs&&!t.sha)o.push(B('Zmień','',()=>{form(t);$('dn').showModal()}),B('Usuń','rt',()=>sure('Usunąć zadanie?',`#${t.id} ${t.title}`,'Usuń',async()=>{if(await go(P('delete')))$('dt').close()})));
+  else o.push(B('Odrzuć','rt',()=>go(P('reject'))))}
+ else if(t.status==='done')o.push(B('Cofnij zmiany','',()=>sure('Cofnąć zmiany?',`Kod zadania #${t.id} zniknie z gry. Historia zostanie, a zmiany w samym Studio cofniesz osobno.`,'Cofnij',()=>go(P('revert')))));
  $('ta').replaceChildren(...o);$('asbox').hidden=busy||closed;$('as').replaceChildren(...opts(S.agents,t.agent));
  $('tn').replaceChildren(...t.notes.map(n=>{const[f,o]=n.who==='Strona'?[E('div','man','i'),'']:face(n.who),d=E('div','n '+o),x=E('div');x.append(E('b','',`${n.who}, ${hm(n.at)}`),md(n.text));d.append(f,x);return d}).reverse());
  $('diffbox').hidden=!t.sha;

@@ -144,6 +144,6 @@ async function handle(job) {
       console.log(`Zlecenie: ${job.kind} ${job.branch || ''}`);
       try { await handle(job); } catch (e) { console.error(e); await done({ id: job.id, ok: false, text: 'Błąd agenta: ' + String(e.stderr || e.message).slice(0, 500) }); }
       await checkQuota(true);
-    } catch (e) { console.error(e.message); await sleep(5000); }
+    } catch (e) { console.error(e.message === 'fetch failed' ? 'Strona chwilowo nie odpowiada, próbuję dalej.' : e.message); await sleep(5000); }
   }
 })();

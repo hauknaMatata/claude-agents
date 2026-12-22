@@ -212,7 +212,21 @@ Agenci nie mają terminala na serwerze. Mogą tylko czytać i zmieniać pliki gr
 kopii, a do głównej wersji trafia to, co zatwierdzi człowiek. Mogą też
 zaproponować usunięcie pliku, zobaczysz je w zmianach.
 
+**Pomyłka?** Otwórz gotowe zadanie i kliknij **Cofnij zmiany**, kod zniknie
+z gry. Zadanie, które jeszcze nie ruszyło, możesz zmienić albo usunąć. Cały kod
+gry pobierzesz linkiem na dole tablicy zadań.
+
 ## Gdy coś nie działa
+
+Najpierw zrób raport i przejrzyj go:
+
+```bash
+sudo bash sprawdz.sh > raport.txt
+cat raport.txt
+```
+
+Hasła, tokeny, linki i adresy IP są w nim ukryte. Potem możesz go wkleić
+Claude, który pomaga wam ze stroną.
 
 | Co widać | Co zrobić |
 |---|---|
@@ -234,8 +248,11 @@ zaproponować usunięcie pliku, zobaczysz je w zmianach.
 Polecenia wpisuj w folderze `claude-agents`:
 
 ```bash
-# kopia gry, czatu i zadań
-sudo docker compose cp strona:/data ./kopia-$(date +%F)
+# kopia gry, czatu i zadań (folder kopie/, zostaje 14 ostatnich)
+sudo bash kopia.sh
+
+# przywrócenie wybranej kopii
+sudo bash kopia.sh przywroc kopie/NAZWA.tar.gz
 
 # nowa wersja strony, Claude Code i Gemini
 git pull
@@ -245,5 +262,10 @@ sudo bash start.sh
 # wyłączenie, dane zostają
 sudo docker compose down
 ```
+
+Kopię co noc ustawisz w TrueNAS: **System > Advanced Settings > Cron Jobs**,
+polecenie `bash /mnt/PULA/apps/claude-agents/kopia.sh`, użytkownik `root`. Strona
+zatrzymuje się na kilka sekund, więc wybierz porę, gdy agenci nie pracują.
+Plik `.env` z hasłami zapisz osobno.
 
 `docker compose down -v` **kasuje całą grę, czat i logowania.** Nie używaj `-v`.

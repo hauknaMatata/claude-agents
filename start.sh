@@ -2,6 +2,8 @@
 # Pyta o loginy i hasła, tworzy .env i uruchamia stronę.
 set -euo pipefail
 cd "$(dirname "$0")"
+docker compose version >/dev/null 2>&1 || { echo "Nie widzę Dockera. Uruchom przez sudo i sprawdź, czy Apps w TrueNAS są włączone."; exit 1; }
+R=$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo); [ "${R:-99}" -lt 5 ] && echo "Uwaga: wolne jest tylko ok. ${R} GB RAM. Agenci mogą działać wolno."
 if [ ! -f .env ]; then
   ask() { # nazwa, pytanie, wzór, podpowiedź, ukryte
     local v
@@ -38,7 +40,11 @@ sed -i '/^COMPOSE_PROFILES=/d' .env
 P=; [ "$(val GEMINI)" = 1 ] && P=gemini
 [ "$(val CHATGPT)" = 1 ] && P="${P:+$P,}chatgpt"
 echo "COMPOSE_PROFILES=$P" >> .env
-docker compose up -d --build --remove-orphans
+echo "Buduję i uruchamiam. Pierwszy raz trwa kilka minut."
+if ! docker compose up -d --build --remove-orphans; then
+  echo; echo "Coś poszło nie tak. Raport do wklejenia: sudo bash sprawdz.sh > raport.txt"
+  echo "Jeśli błąd dotyczy gemini albo chatgpt, wyłącz je w .env (GEMINI=0, CHATGPT=0) i uruchom start.sh jeszcze raz."; exit 1
+fi
 echo
 echo "Gotowe. Strona: http://ADRES-SERWERA:$(sed -n 's/^PORT_STRONY=//p' .env)"
 echo "Teraz zalogujcie agentów (krok 3 w INSTRUKCJA.md)."
