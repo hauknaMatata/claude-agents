@@ -22,14 +22,16 @@ function need(name, min) {
 }
 const users = [1, 2].map(n => ({ n, login: need(`LOGIN_${n}`, 2), pass: need(`HASLO_${n}`, 10) }));
 if (users[0].login === users[1].login) { console.error('LOGIN_1 i LOGIN_2 muszą być różne.'); process.exit(1); }
-// Agenci: 1, 2 = Claude graczy 1 i 2; 3, 4 = Gemini graczy 1 i 2 (tylko gdy GEMINI=1).
-const agents = [1, 2, 3, 4].slice(0, process.env.GEMINI === '1' ? 4 : 2).map(n => {
-  const owner = (n - 1) % 2 + 1, kind = n > 2 ? 'Gemini' : 'Claude';
-  return { n, owner, kind, name: `${kind} (${users[owner - 1].login})`, token: need(`TOKEN_AGENTA_${n}`, 32), seen: 0, login: null, limit: '', limitAt: 0, queue: [], job: null, live: '' };
+// Agenci: 1, 2 = Claude graczy 1 i 2; 3, 4 = Gemini (GEMINI=1); 5, 6 = ChatGPT (CHATGPT=1).
+const KINDS = ['Claude', 'Gemini', 'ChatGPT'];
+const agents = [1, 2, 3, 4, 5, 6].filter(n => n < 3 || process.env[n < 5 ? 'GEMINI' : 'CHATGPT'] === '1').map(n => {
+  const owner = (n - 1) % 2 + 1, kind = KINDS[Math.floor((n - 1) / 2)];
+  return { n, owner, kind, name: `${kind} (${users[owner - 1].login})`, token: need(`TOKEN_AGENTA_${n}`, 32), seen: 0, login: null, limit: '', limitAt: 0, quota: null, queue: [], job: null, live: '' };
 });
+const A = n => agents.find(a => a.n === +n);
 if (new Set(agents.map(a => a.token)).size !== agents.length) { console.error('Każdy agent musi mieć inny token.'); process.exit(1); }
-const agentOf = t => agents[t.agent - 1];
-const pickAgent = (v, d) => (agents[+v - 1] ? +v : d);
+const agentOf = t => A(t.agent);
+const pickAgent = (v, d) => (A(v) ? +v : d);
 
 // ---------- repo gry ----------
 const GENV = { ...process.env, GIT_AUTHOR_NAME: 'Strona', GIT_AUTHOR_EMAIL: 'strona@localhost', GIT_COMMITTER_NAME: 'Strona', GIT_COMMITTER_EMAIL: 'strona@localhost' };
@@ -59,9 +61,9 @@ exit 0
 initRepo();
 
 // ---------- stan ----------
-let S = { msgs: [], tasks: [], nextTask: 1, nextMsg: 1, usage: {}, auto: {}, rooms: [{ id: 1, name: 'ogólny', members: [] }] };
+let S = { msgs: [], tasks: [], nextTask: 1, nextMsg: 1, usage: {}, auto: {}, most: {}, rooms: [{ id: 1, name: 'ogólny', members: [] }] };
 if (fs.existsSync(STATE)) S = { ...S, ...JSON.parse(fs.readFileSync(STATE, 'utf8')) };
-for (const t of S.tasks) if (!agents[t.agent - 1]) t.agent -= 2; // Gemini wyłączone
+for (const t of S.tasks) if (!A(t.agent)) t.agent = (t.agent - 1) % 2 + 1; // agent wyłączony w .env
 const nowId = () => crypto.randomBytes(9).toString('base64url');
 function save() {
   const tmp = STATE + '.tmp';
@@ -70,7 +72,7 @@ function save() {
 }
 for (const t of S.tasks) if (t.status === 'working') { t.status = t.sha ? 'review' : 'todo'; note(t, 'Praca przerwana przez restart strony.'); }
 for (const t of S.tasks) t.reviewing = false;
-for (const r of S.rooms) { r.talk = null; r.members = r.members.filter(n => agents[n - 1]); }
+for (const r of S.rooms) { r.talk = null; r.members = r.members.filter(n => A(n)); }
 
 // Wiadomości bez pola room są z pokoju 1 (starsza wersja).
 const inRoom = id => S.msgs.filter(m => (m.room || 1) === id);
@@ -92,9 +94,10 @@ function view(all = true) {
   return {
     ...(all ? {
     msgs: S.rooms.flatMap(r => inRoom(r.id).slice(-150)), rooms: S.rooms, tasks: S.tasks, maxRuns: MAX_RUNS, auto: S.auto } : {}),
+    studio: Object.fromEntries(users.map(u => [u.n, { on: studioOn(u.n), full: studioOn(u.n) && mosty[u.n].tools.some(t => !mosty[u.n].patrz.includes(t.name)), paired: !!S.most[u.n] }])),
     agents: agents.map(a => ({
       n: a.n, name: a.name, kind: a.kind, owner: a.owner, ownerName: users[a.owner - 1].login, online: online(a), login: a.login, limit: limited(a) ? a.limit : '',
-      job: a.job && { kind: a.job.kind, task: a.job.task, room: a.job.room, since: a.job.started }, queued: a.queue.length, live: a.live.slice(-3000), used: used(a.n), dayLimit: DAY_LIMIT,
+      job: a.job && { kind: a.job.kind, task: a.job.task, room: a.job.room, since: a.job.started }, queued: a.queue.length, live: a.live.slice(-3000), used: used(a.n), dayLimit: DAY_LIMIT, quota: a.quota,
     })),
   };
 }
@@ -107,7 +110,7 @@ setInterval(() => changed(false), 15e3).unref();
 // ---------- zlecenia dla agentów ----------
 class Oops extends Error { constructor(msg, code = 400) { super(msg); this.code = code; } }
 function enqueue(n, job) {
-  const a = agents[n - 1];
+  const a = A(n);
   if (used(n) + a.queue.length >= DAY_LIMIT) throw new Oops(`${a.name}: dzienny limit ${DAY_LIMIT} uruchomień wykorzystany.`);
   if (a.queue.length >= 10) throw new Oops(`${a.name} ma już 10 rzeczy w kolejce.`);
   a.queue.push({ id: nowId(), ...job });
@@ -120,7 +123,7 @@ const history = id => inRoom(id).slice(-40).map(m => `${m.who}: ${m.text.slice(0
 const taskList = () => S.tasks.slice(-30).map(t => `#${t.id} [${t.status}] ${t.title} (${agentOf(t).name})`).join('\n') || '(brak)';
 
 function payload(a, j) {
-  const base = { id: j.id, kind: j.kind, ms: JOB_MS };
+  const base = { id: j.id, kind: j.kind, ms: JOB_MS, studio: studioOn(a.owner) };
   if (j.kind === 'chat') return { ...base, prompt:
 `Oto pokój „${room(j.room).name}” na czacie zespołu robiącego grę na Roblox. Jesteś ${a.name}.
 ${j.talk ? talkRules(room(j.room)) : `Odpowiedz krótko na ostatnią wiadomość od "${j.by}".`}
@@ -249,7 +252,7 @@ function finish(a, r) {
 }
 setInterval(() => { // agent zniknął albo wisi
   for (const r of S.rooms) if (r.talk) { // rozmówca zniknął, zanim zaczął
-    const a = agents[r.talk.last - 1], k = a ? a.queue.length : 0;
+    const a = A(r.talk.last), k = a ? a.queue.length : 0;
     if (a && !online(a)) { a.queue = a.queue.filter(j => j.talk !== r.talk.id); if (a.queue.length < k) { nextTurn(r); changed(); } }
   }
   for (const a of agents) if (a.job && (Date.now() - a.seen > 90e3 || Date.now() - a.job.started > JOB_MS + 120e3)) finish(a, { ok: false, text: 'Agent przestał odpowiadać.' });
@@ -273,6 +276,51 @@ function merge(t, by) {
   const c = git('commit-tree', tree, '-p', main, '-p', t.sha, '-m', `Zadanie #${t.id}: ${t.title}\n\nZatwierdził: ${by}`);
   git('update-ref', 'refs/heads/main', c, main);
   t.merged = c;
+}
+
+// ---------- Roblox Studio ----------
+// Most działa na komputerze gracza i sam się tu zgłasza. Studio gracza widzą tylko jego agenci.
+const mosty = Object.fromEntries(users.map(u => [u.n, { seen: 0, busy: 0, tools: [], patrz: [], queue: [], wait: new Map(), waiter: null }]));
+const kody = new Map();
+const studioOn = n => !!S.most[n] && (Date.now() - mosty[n].seen < 45e3 || Date.now() < mosty[n].busy) && mosty[n].tools.length > 0;
+async function studioCall(a, b, res) {
+  const m = mosty[a.owner], ro = a.job.kind !== 'task'; // na czacie i przy sprawdzaniu tylko oglądanie
+  if (!studioOn(a.owner)) throw new Oops('Studio nie jest teraz połączone.', 409);
+  const tools = m.tools.filter(t => !ro || m.patrz.includes(t.name));
+  if (b.method === 'tools/list') return { tools };
+  if (b.method !== 'tools/call' || !tools.some(t => t.name === b.params?.name)) throw new Oops('To narzędzie Studio nie jest dozwolone.', 403);
+  if (m.queue.length > 20) throw new Oops('Studio jest zajęte.', 429);
+  const id = nowId(), job = a.job;
+  return new Promise((ok, no) => {
+    const end = f => v => { clearTimeout(t); m.wait.delete(id); m.queue = m.queue.filter(x => x.id !== id); f(v); };
+    const t = setTimeout(() => m.wait.get(id)?.no(new Oops('Studio nie odpowiedziało na czas.', 504)), 160e3);
+    m.wait.set(id, { ok: end(ok), no: end(no) });
+    res.once('close', () => m.wait.get(id)?.no(new Oops('Przerwane.')));
+    m.queue.push({ id, name: b.params.name, arguments: b.params.arguments || {}, tylkoPatrz: ro, kto: a.name + (job.task ? `, zadanie #${job.task}` : '') });
+    if (m.waiter) m.waiter();
+  });
+}
+async function mostApi(req, res, url) {
+  const ip = req.socket.remoteAddress; guard(ip);
+  const b = await body(req, 25e6);
+  if (url.pathname === '/most/parowanie') {
+    const kod = String(b.kod || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), k = kody.get(kod);
+    if (!k || k.exp < Date.now()) { failed(ip); throw new Oops('Zły albo stary kod. Kliknij „Połącz Studio” jeszcze raz.', 403); }
+    kody.delete(kod); const token = crypto.randomBytes(32).toString('base64url');
+    S.most[k.n] = sha(token).toString('hex'); mosty[k.n].seen = 0; changed(); return json(res, 200, { token });
+  }
+  const u = users.find(x => S.most[x.n] && same(S.most[x.n], sha(b.token || '').toString('hex')));
+  if (!u) { failed(ip); throw new Oops('To połączenie wygasło.', 401); }
+  const m = mosty[u.n]; const was = studioOn(u.n); m.seen = Date.now();
+  m.busy = 0;
+  if (url.pathname === '/most/wynik') { m.wait.get(b.id)?.ok(b.result); return json(res, 200, {}); }
+  if (url.pathname !== '/most/next') throw new Oops('Nie ma.', 404);
+  m.tools = Array.isArray(b.tools) ? b.tools.slice(0, 60) : []; m.patrz = Array.isArray(b.patrz) ? b.patrz : [];
+  if (was !== studioOn(u.n)) changed(false);
+  if (!m.queue.length) await new Promise(ok => { const t = setTimeout(ok, 20e3); const go = () => { clearTimeout(t); if (m.waiter === go) m.waiter = null; ok(); }; m.waiter = go; res.once('close', go); });
+  if (req.socket.destroyed) return;
+  m.seen = Date.now(); const q = m.queue.shift(); if (q) m.busy = Date.now() + 170e3; // długie polecenie w Studio
+  return json(res, 200, q || {});
 }
 
 // ---------- logowanie ----------
@@ -312,17 +360,18 @@ function body(req, max = 1e6) {
 }
 const json = (res, code, o, h = {}) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...h }); res.end(JSON.stringify(o)); };
 const HTML = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
+const MOST = fs.readFileSync(path.join(__dirname, 'public', 'most.js'));
 
 function gitHttp(req, res, url) {
   const ip = req.socket.remoteAddress;
   const deny = () => { res.writeHead(401, { 'www-authenticate': 'Basic realm="Repo gry"' }); res.end('Zaloguj sie'); };
   const b = basic(req); if (!b) return deny();
   let who, branch = '';
-  const ag = /^agent([1-4])$/.exec(b[0]);
-  if (ag && agents[ag[1] - 1]) {
+  const ag = /^agent([1-6])$/.exec(b[0]);
+  if (ag && A(ag[1])) {
     guard(ip);
-    if (!same(b[1], agents[ag[1] - 1].token)) { failed(ip); return deny(); }
-    who = b[0]; const j = agents[ag[1] - 1].job; if (j && j.kind === 'task') branch = task(j.task).branch;
+    if (!same(b[1], A(ag[1]).token)) { failed(ip); return deny(); }
+    who = b[0]; const j = A(ag[1]).job; if (j && j.kind === 'task') branch = task(j.task).branch;
   } else { const u = checkUser(b[0], b[1], ip); if (!u) return deny(); who = 'gracz' + u.n; }
   const p = spawn('git', ['http-backend'], { env: {
     PATH: process.env.PATH, GIT_PROJECT_ROOT: DATA, GIT_HTTP_EXPORT_ALL: '1', PATH_INFO: url.pathname.slice(4), QUERY_STRING: url.search.slice(1),
@@ -353,8 +402,9 @@ async function agentApi(req, res, url) {
   if (url.pathname === '/agent/next') {
     if (a.job) finish(a, { ok: false, text: 'Agent zrestartował się w trakcie pracy.' });
     if (a.login !== !!b.login) { a.login = !!b.login; changed(false); }
+    const q = cleanQuota(b.quota); if (JSON.stringify(q) !== JSON.stringify(a.quota)) { a.quota = q; changed(false); }
     if (!a.queue.length || !a.login) {
-      await new Promise(ok => { const t = setTimeout(ok, 20e3); a.waiter = () => { clearTimeout(t); ok(); }; req.socket.once('close', () => { clearTimeout(t); ok(); }); });
+      await new Promise(ok => { const t = setTimeout(ok, 20e3); a.waiter = () => { clearTimeout(t); ok(); }; res.once('close', () => { clearTimeout(t); ok(); }); });
     }
     if (req.socket.destroyed) return;
     a.seen = Date.now();
@@ -366,10 +416,15 @@ async function agentApi(req, res, url) {
   }
   if (!a.job || a.job.id !== b.id) return json(res, 200, { stop: true });
   if (url.pathname === '/agent/live') { if (typeof b.live === 'string' && b.live !== a.live) { a.live = b.live.slice(-6000); changed(false); } return json(res, 200, { stop: a.job.stop }); }
+  if (url.pathname === '/agent/studio') return json(res, 200, await studioCall(a, b, res));
   if (url.pathname === '/agent/done') { finish(a, b); return json(res, 200, {}); }
   throw new Oops('Nie ma.', 404);
 }
 
+function cleanQuota(q) { // dane z programu AI, bierzemy tylko znane pola
+  if (!q || !Array.isArray(q.rows)) return null;
+  return { at: +q.at || 0, rows: q.rows.slice(0, 6).map(r => ({ name: String(r.name || '').slice(0, 80), left: Number.isFinite(r.left) ? r.left : null, reset: Number.isFinite(r.reset) ? r.reset : null, text: String(r.text || '').slice(0, 80) })) };
+}
 function stopJob(a) { if (a.job) a.job.stop = true; }
 async function api(req, res, url) {
   const p = url.pathname;
@@ -393,7 +448,7 @@ async function api(req, res, url) {
   if (p === '/api/logout') { sessions.delete(me.sid); return json(res, 200, {}, { 'set-cookie': 'sid=; Path=/; Max-Age=0' }); }
   if (p === '/api/chat') {
     const r = room(b.room || 1), text = String(b.text || '').trim(); if (!text) throw new Oops('Pusta wiadomość.');
-    const a = b.agent ? agents[+b.agent - 1] : null;
+    const a = b.agent ? A(b.agent) : null;
     if (b.agent && (!a || a.owner !== me.n)) throw new Oops('Możesz pytać tylko swojego agenta.', 403);
     say(me.login, text, 'user', r.id);
     try { if (a && !r.talk) enqueue(a.n, { kind: 'chat', by: me.login, room: r.id }); } finally { changed(); }
@@ -410,7 +465,7 @@ async function api(req, res, url) {
   if (rm) {
     const r = room(rm[1]);
     if (rm[2] === 'join') {
-      const a = agents[+b.agent - 1]; if (!a || a.owner !== me.n) throw new Oops('Możesz dodać tylko swojego agenta.', 403);
+      const a = A(b.agent); if (!a || a.owner !== me.n) throw new Oops('Możesz dodać tylko swojego agenta.', 403);
       const was = r.members.includes(a.n);
       if (b.on && !was) { r.members.push(a.n); say('Strona', `${me.login} dodał do pokoju: ${a.name}.`, 'info', r.id); }
       if (!b.on && was) {
@@ -421,7 +476,7 @@ async function api(req, res, url) {
     }
     if (rm[2] === 'talk') {
       if (r.talk) throw new Oops('AI już tu rozmawiają.', 409);
-      if (r.members.filter(n => ready(agents[n - 1])).length < 2) throw new Oops('Potrzeba co najmniej dwóch dostępnych agentów w pokoju. Każdy dodaje swojego.');
+      if (r.members.filter(n => ready(A(n))).length < 2) throw new Oops('Potrzeba co najmniej dwóch dostępnych agentów w pokoju. Każdy dodaje swojego.');
       if (!inRoom(r.id).some(m => m.kind === 'user')) throw new Oops('Najpierw napisz, o czym mają rozmawiać.');
       const turns = Math.min(20, Math.max(2, parseInt(b.turns) || 6));
       r.talk = { id: nowId(), left: turns, last: 0, spoke: [], fails: 0 };
@@ -435,6 +490,12 @@ async function api(req, res, url) {
     newTask(b.title, b.desc, pickAgent(b.agent, me.n), me.login); changed(); return json(res, 200, {});
   }
   if (p === '/api/auto') { S.auto[me.n] = !!b.on; say('Strona', `${me.login} ${b.on ? 'włączył' : 'wyłączył'} autopilota swoich agentów.`, 'info'); changed(); return json(res, 200, {}); }
+  if (p === '/api/studio') {
+    if (b.off) { delete S.most[me.n]; mosty[me.n].tools = []; changed(); return json(res, 200, {}); }
+    for (const [k, v] of kody) if (v.n === me.n || v.exp < Date.now()) kody.delete(k);
+    const kod = Array.from(crypto.randomBytes(8), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
+    kody.set(kod, { n: me.n, exp: Date.now() + 600e3 }); return json(res, 200, { kod: kod.slice(0, 4) + '-' + kod.slice(4) });
+  }
   if (p === '/api/start-mine') {
     const l = S.tasks.filter(t => t.status === 'todo' && agentOf(t).owner === me.n && t.runs < MAX_RUNS); if (!l.length) throw new Oops('Nie masz zadań do uruchomienia.');
     try { for (const t of l) startTask(t); } finally { changed(); }
@@ -480,6 +541,8 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/zdrowie') return json(res, 200, { ok: true });
     if (/^\/git\/gra\.git\//.test(url.pathname)) return gitHttp(req, res, url);
     if (url.pathname.startsWith('/agent/') && req.method === 'POST') return await agentApi(req, res, url);
+    if (url.pathname.startsWith('/most/') && req.method === 'POST') return await mostApi(req, res, url);
+    if (url.pathname === '/most.js' && req.method === 'GET') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' }); return res.end(MOST); }
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (url.pathname === '/' && req.method === 'GET') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" });

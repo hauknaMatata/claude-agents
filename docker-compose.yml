@@ -25,12 +25,15 @@ services:
       TOKEN_AGENTA_2: ${TOKEN_AGENTA_2:?Najpierw uruchom start.sh}
       TOKEN_AGENTA_3: ${TOKEN_AGENTA_3:-}
       TOKEN_AGENTA_4: ${TOKEN_AGENTA_4:-}
+      TOKEN_AGENTA_5: ${TOKEN_AGENTA_5:-}
+      TOKEN_AGENTA_6: ${TOKEN_AGENTA_6:-}
       GEMINI: ${GEMINI:-0}
+      CHATGPT: ${CHATGPT:-0}
       LIMIT_DZIENNY: ${LIMIT_DZIENNY:-40}
       LIMIT_MINUT: ${LIMIT_MINUT:-15}
     volumes: ["dane:/data"]
     ports: ["${PORT_STRONY:-8440}:8080"]
-    networks: [siec1, siec2, siec3, siec4]
+    networks: [siec1, siec2, siec3, siec4, siec5, siec6]
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
 
@@ -64,11 +67,30 @@ services:
     volumes: ["konto4:/home/node", "praca4:/praca"]
     networks: [siec4]
 
+  # ChatGPT (Codex): COMPOSE_PROFILES=chatgpt i CHATGPT=1.
+  chatgpt1:
+    <<: *agent
+    profiles: [chatgpt]
+    build: { context: ./agent, dockerfile: Dockerfile.chatgpt }
+    environment: { NUMER: "5", TOKEN_AGENTA: "${TOKEN_AGENTA_5:-}", MODEL_CHATGPT: "${MODEL_CHATGPT:-}" }
+    volumes: ["konto5:/home/node", "praca5:/praca"]
+    networks: [siec5]
+
+  chatgpt2:
+    <<: *agent
+    profiles: [chatgpt]
+    build: { context: ./agent, dockerfile: Dockerfile.chatgpt }
+    environment: { NUMER: "6", TOKEN_AGENTA: "${TOKEN_AGENTA_6:-}", MODEL_CHATGPT: "${MODEL_CHATGPT:-}" }
+    volumes: ["konto6:/home/node", "praca6:/praca"]
+    networks: [siec6]
+
 networks:
   siec1:
   siec2:
   siec3:
   siec4:
+  siec5:
+  siec6:
 
 volumes:
   dane:
@@ -76,7 +98,11 @@ volumes:
   konto2:
   konto3:
   konto4:
+  konto5:
+  konto6:
   praca1:
   praca2:
   praca3:
   praca4:
+  praca5:
+  praca6:

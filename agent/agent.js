@@ -1,19 +1,19 @@
 'use strict';
 // Agent jednego gracza: bierze zlecenie ze strony, uruchamia oficjalny program
-// (Claude Code albo Antigravity CLI) i zapisuje zmiany w gałęzi zadania.
+// (Claude Code, Antigravity CLI albo Codex) i zapisuje zmiany w gałęzi zadania.
 // AI dostaje tylko narzędzia do plików, bez terminala, i nie widzi repo git.
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn, spawnSync, execFileSync } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
+const mcp = require('./mcp.js');
+const PROG = require('./programy.js')[process.env.RODZAJ || 'claude'];
 
 const URL_ = process.env.STRONA_URL || 'http://strona:8080';
 const TOKEN = process.env.TOKEN_AGENTA || '';
 const N = process.env.NUMER || '1';
 const WORK = process.env.PRACA || '/praca';
-const HOME = process.env.HOME || '/home/node';
-const GEMINI = process.env.RODZAJ === 'gemini';
-const NAME = GEMINI ? 'Gemini' : 'Claude';
-const BIN = process.env.PROGRAM || (GEMINI ? 'agy' : 'claude');
+const NAME = PROG.name;
+const BIN = process.env.PROGRAM || PROG.bin;
 const GDIR = path.join(WORK, 'git'); // poza folderem, który widzi AI
 const REPO = path.join(WORK, 'repo');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -41,23 +41,18 @@ async function done(b) { // wynik nie może zginąć przez chwilową przerwę
 let loginOk = null, loginAt = 0;
 function loggedIn(force) {
   if (force || loginOk === null || Date.now() - loginAt > (loginOk ? 300e3 : 15e3)) {
-    if (GEMINI) geminiSetup();
-    loginOk = GEMINI && !!cleanEnv.GEMINI_API_KEY || spawnSync(BIN, GEMINI ? ['login', '--status'] : ['auth', 'status'], { env: cleanEnv, timeout: 30e3 }).status === 0; loginAt = Date.now();
+    loginOk = PROG.logged(BIN, cleanEnv); loginAt = Date.now();
   }
   return loginOk;
 }
 
-// Klucz API właściciela leży tylko w jego kontenerze (polecenie `zaloguj`).
-// Zakazy obowiązują w każdym trybie: bez terminala, internetu i plików konta.
-function geminiSetup() {
-  let key = ''; try { key = fs.readFileSync(path.join(HOME, '.klucz-gemini'), 'utf8').trim(); } catch {}
-  if (key) cleanEnv.GEMINI_API_KEY = key; else delete cleanEnv.GEMINI_API_KEY;
-  const dir = path.join(HOME, '.gemini', 'antigravity-cli'), f = path.join(dir, 'settings.json');
-  let s = {}; try { s = JSON.parse(fs.readFileSync(f, 'utf8')); } catch {}
-  if (key) s.modelProvider = 'gemini'; else if (s.modelProvider === 'gemini') delete s.modelProvider;
-  s.toolPermission = 'request-review';
-  s.permissions = { allow: [], ask: [], deny: ['command(*)', 'read_url(*)', 'execute_url(*)', 'mcp(*)', `read_file(${HOME})`, 'read_file(/proc)', `read_file(${GDIR})`] };
-  fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(f, JSON.stringify(s, null, 2));
+// Ile limitu konta zostało. Pytamy oficjalny program, to nie zużywa limitu.
+let quota = null, quotaAt = 0;
+async function checkQuota(force) {
+  if (!loginOk) { quota = null; quotaAt = 0; return; }
+  if (!force && Date.now() - quotaAt < 600e3) return;
+  quotaAt = Date.now();
+  try { const rows = await PROG.quota(BIN, cleanEnv); quota = { at: Date.now(), rows: rows.slice(0, 6) }; } catch (e) { console.error('Nie odczytano limitu:', e.message); }
 }
 
 function prepare(job) {
@@ -81,35 +76,12 @@ function prepare(job) {
 
 const RULES = 'Jesteś członkiem zespołu robiącego grę na Roblox (Luau, projekt Rojo). Odpowiadaj po polsku, prostym językiem. Pracuj tylko w bieżącym folderze. Nie masz terminala ani internetu. Jeśli jakiś plik trzeba usunąć, dopisz na końcu odpowiedzi osobną linię: USUŃ: ścieżka/pliku. Trzymaj się zasad z pliku AGENTS.md.';
 
-function command(job, prompt) {
-  if (GEMINI) return {
-    args: ['--input-format', 'stream-json', '--output-format', 'stream-json', '--mode', 'accept-edits', '--disable-slash-commands', ...(process.env.MODEL_GEMINI ? ['--model', process.env.MODEL_GEMINI] : [])],
-    input: JSON.stringify({ event: 'user', message: { content: `${RULES}\n\n${prompt}` } }) + '\n',
-  };
-  const edit = job.kind === 'task';
-  return { input: prompt, args: ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
-    '--tools', edit ? 'Read,Glob,Grep,Edit,Write' : 'Read,Glob,Grep', '--disallowedTools', 'mcp__*',
-    '--permission-mode', edit ? 'acceptEdits' : 'default', '--permission-prompts', 'none',
-    '--setting-sources', 'user', '--strict-mcp-config', '--max-turns', process.env.LIMIT_KROKOW || '60', '--append-system-prompt', RULES] };
-}
-const VERB = { Read: 'czyta', Glob: 'szuka', Grep: 'szuka', Edit: 'zmienia', Write: 'zapisuje' };
-// Zamienia zdarzenie programu na { live, result }.
-function parse(e) {
-  if (GEMINI) {
-    if (e.type === 'result' || e.event === 'result') { const ok = e.status === 'SUCCESS'; return { result: { ok, text: ok ? e.response || '' : (typeof e.error === 'string' ? e.error : e.error?.message) || e.response || e.status || '' } }; }
-    if (e.text_delta && e.step_type !== 'user_input') return { live: e.text_delta };
-    if (e.step_type === 'tool' && e.state === 'ACTIVE') return { live: `\n[${e.tool_name || e.tool_info?.name || 'narzędzie'}]\n` };
-    return {};
-  }
-  if (e.type === 'stream_event' && e.event?.delta?.type === 'text_delta') return { live: e.event.delta.text };
-  if (e.type === 'assistant') return { live: (e.message?.content || []).filter(c => c.type === 'tool_use').map(c => `\n[${VERB[c.name] || c.name} ${path.relative(REPO, c.input?.file_path || '') || c.input?.pattern || ''}]\n`).join('') };
-  if (e.type === 'result') { const ok = !e.is_error && e.subtype === 'success'; return { result: { ok, text: e.subtype === 'error_max_turns' ? 'Za dużo kroków. Podziel zadanie na mniejsze.' : e.result || '' } }; }
-  return {};
-}
+let relay;
+const STUDIO = ' Masz też narzędzia „studio”: otwarte Roblox Studio właściciela. Zmiany w Studio działają od razu, bez zatwierdzania, więc zmieniaj tylko to, czego wymaga zadanie. Kod gry pisz w plikach, nie w Studio, bo Rojo go nadpisze. Studio służy do oglądania i budowania mapy, testów i czytania błędów.';
 
 function run(job, extra) {
   return new Promise(resolve => {
-    const c = command(job, job.prompt + extra);
+    const c = PROG.command({ edit: job.kind === 'task', prompt: job.prompt + extra, rules: RULES + (job.studio ? STUDIO : ''), studio: !!job.studio, url: relay.open(job), env: cleanEnv });
     const p = spawn(BIN, c.args, { cwd: REPO, env: cleanEnv });
     p.stdin.on('error', () => {}); p.stdin.end(c.input);
     let live = '', buf = '', err = '', result = null, stopped = false, timeout = false, ended = false;
@@ -121,13 +93,13 @@ function run(job, extra) {
       buf += d; let i;
       while ((i = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, i); buf = buf.slice(i + 1); let e; try { e = JSON.parse(line); } catch { continue; }
-        const x = parse(e); if (x.live) live += x.live; if (x.result) result = x.result;
+        const x = PROG.parse(e, REPO); if (x.live) live += x.live; if (x.result) result = x.result;
         live = live.slice(-20000);
       }
     });
     p.stderr.on('data', d => { err = (err + d).slice(-2000); });
     const end = async () => {
-      if (ended) return; ended = true; clearTimeout(limit); await beat;
+      if (ended) return; ended = true; relay.close(); clearTimeout(limit); await beat;
       if (stopped) return resolve({ ok: false, stopped: true });
       if (timeout) return resolve({ ok: false, text: 'Przekroczono limit czasu.' });
       if (result?.ok && result.text.trim()) return resolve(result);
@@ -160,15 +132,18 @@ async function handle(job) {
 (async () => {
   if (!TOKEN) { console.error('Brak TOKEN_AGENTA.'); process.exit(1); }
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => process.exit(0));
+  relay = await mcp.start({ root: REPO, askStudio: (id, method, params) => post('/agent/studio', { id, method, params }, 170e3) });
   let said = null;
   for (;;) {
     try {
       const ok = loggedIn();
       if (ok !== said) { said = ok; console.log(ok ? `${NAME} zalogowany, czekam na zadania.` : `${NAME} niezalogowany. Uruchom: zaloguj`); }
-      const job = await post('/agent/next', { login: ok });
+      await checkQuota();
+      const job = await post('/agent/next', { login: ok, quota });
       if (!job.id) { continue; }
       console.log(`Zlecenie: ${job.kind} ${job.branch || ''}`);
       try { await handle(job); } catch (e) { console.error(e); await done({ id: job.id, ok: false, text: 'Błąd agenta: ' + String(e.stderr || e.message).slice(0, 500) }); }
+      await checkQuota(true);
     } catch (e) { console.error(e.message); await sleep(5000); }
   }
 })();

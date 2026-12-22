@@ -21,15 +21,24 @@ if [ ! -f .env ]; then
   echo "Zapisano .env"
 fi
 # Uzupełnia to, czego brakuje, także po aktualizacji starszej wersji.
-for n in 1 2 3 4; do
+for n in 1 2 3 4 5 6; do
   grep -q "^TOKEN_AGENTA_$n=." .env || { sed -i "/^TOKEN_AGENTA_$n=/d" .env; echo "TOKEN_AGENTA_$n=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')" >> .env; }
 done
-if [ "${1:-}" = gemini ] || ! grep -q '^GEMINI=' .env; then
-  if [ "${1:-}" = gemini ]; then g=t; else read -rp "Włączyć też Gemini? (t/n): " g || g=n; fi
-  sed -i '/^GEMINI=/d;/^COMPOSE_PROFILES=/d' .env
-  case "$g" in [tT]*) printf 'GEMINI=1\nCOMPOSE_PROFILES=gemini\n' >> .env;; *) printf 'GEMINI=0\nCOMPOSE_PROFILES=\n' >> .env;; esac
-fi
-docker compose up -d --build
+val() { sed -n "s/^$1=//p" .env | tail -1; }
+wybor() { # nazwa w .env, nazwa dla ludzi, argument
+  local g
+  if [ "$ARG" = "$3" ]; then g=t; elif [ -n "$(val "$1")" ]; then return; else read -rp "Włączyć też $2? (t/n): " g || g=n; fi
+  sed -i "/^$1=/d" .env
+  case "$g" in [tT]*) echo "$1=1" >> .env;; *) echo "$1=0" >> .env;; esac
+}
+ARG="${1:-}"
+wybor GEMINI Gemini gemini
+wybor CHATGPT ChatGPT chatgpt
+sed -i '/^COMPOSE_PROFILES=/d' .env
+P=; [ "$(val GEMINI)" = 1 ] && P=gemini
+[ "$(val CHATGPT)" = 1 ] && P="${P:+$P,}chatgpt"
+echo "COMPOSE_PROFILES=$P" >> .env
+docker compose up -d --build --remove-orphans
 echo
 echo "Gotowe. Strona: http://ADRES-SERWERA:$(sed -n 's/^PORT_STRONY=//p' .env)"
 echo "Teraz zalogujcie agentów (krok 3 w INSTRUKCJA.md)."

@@ -1,6 +1,16 @@
 #!/bin/sh
 # Logowanie właściciela wewnątrz jego kontenera. Uruchom: docker compose exec claude1 zaloguj
-if [ "$RODZAJ" != gemini ]; then exec claude auth login "$@"; fi
+case "$RODZAJ" in
+  gemini) ;;
+  chatgpt)
+    if [ "$1" = --klucz ]; then
+      printf 'Wklej klucz API OpenAI (nie będzie go widać) i naciśnij Enter: '
+      trap 'stty echo' EXIT INT TERM; stty -echo; read -r k; stty echo; echo
+      printf %s "$k" | codex login --with-api-key; exit
+    fi
+    exec codex login --device-auth ;;
+  *) exec claude auth login "$@" ;;
+esac
 if [ "$1" = --google ]; then
   rm -f "$HOME/.klucz-gemini"
   echo "Wybierz Google OAuth, otwórz link, wklej kod. Na końcu wpisz /exit."

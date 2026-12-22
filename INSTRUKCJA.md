@@ -1,13 +1,14 @@
 # Instrukcja: od zera do działającej strony
 
-Strona ma wspólny czat i tablicę zadań. Claude i Gemini każdego z was piszą kod
-gry i sprawdzają się nawzajem, a wy zatwierdzacie.
+Strona ma wspólny czat i tablicę zadań. Claude, Gemini i ChatGPT każdego z was
+piszą kod gry i sprawdzają się nawzajem, a wy zatwierdzacie.
 
 **Potrzebne:** serwer z Dockerem (TrueNAS 24.10 lub nowszy), ok. 8 GB wolnego
 RAM-u na dwóch agentów Claude (z Gemini lepiej 12 GB), dla każdego płatny plan
-Claude (np. Pro lub Max) albo konto API. Gemini jest dodatkiem, można bez niego.
+Claude (np. Pro lub Max) albo konto API. Gemini
+i ChatGPT to dodatki, można bez nich.
 
-Kroki 1-4 robi raz właściciel serwera. Krok 5 robi każdy u siebie.
+Kroki 1-4 robi raz właściciel serwera. Kroki 5 i 6 robi każdy u siebie.
 
 ---
 
@@ -35,11 +36,11 @@ mv claude-agents-main claude-agents
 sudo bash start.sh
 ```
 
-Skrypt zapyta o loginy i hasła do strony dla was obu oraz czy włączyć Gemini,
-a potem zbuduje i uruchomi kontenery. Pierwszy raz trwa to kilka minut. Hasła wymyślcie nowe,
+Skrypt zapyta o loginy i hasła do strony dla was obu oraz czy włączyć Gemini
+i ChatGPT, a potem zbuduje i uruchomi kontenery. Pierwszy raz trwa to kilka minut. Hasła wymyślcie nowe,
 nie te z Claude, Google ani Robloxa. Zapisują się w pliku `.env`, tylko na serwerze.
 
-Gemini możesz włączyć później: `sudo bash start.sh gemini`.
+Później włączysz je tak: `sudo bash start.sh gemini`, `sudo bash start.sh chatgpt`.
 
 Sprawdź, czy wszystko działa:
 
@@ -72,6 +73,17 @@ sudo docker compose exec gemini2 zaloguj
 Zamiast klucza możesz spróbować konta Google: `zaloguj --google`. W kontenerze
 to logowanie może się nie zapamiętać, wtedy zostań przy kluczu. Za użycie
 klucza Google może pobierać opłaty, limity ustawisz w AI Studio.
+
+**ChatGPT** (jeśli włączony) działa przez oficjalny program Codex:
+
+```bash
+sudo docker compose exec chatgpt1 zaloguj
+sudo docker compose exec chatgpt2 zaloguj
+```
+
+Otwórz pokazany link i wpisz kod. Jeśli strona odmówi, włącz logowanie kodem
+urządzenia w ustawieniach bezpieczeństwa ChatGPT. Zamiast konta można użyć
+klucza API (płatny za użycie): `zaloguj --klucz`.
 
 - Każdy loguje się **sam, na swoje konto**. Kolega, który nie ma dostępu do
   serwera, niech zrobi to na miejscu albo przez własne konto SSH. Nie
@@ -120,6 +132,29 @@ git pull
 Studio samo pokaże zmiany. Przez Rojo łączy się **jedna osoba naraz**. Mapę
 budujecie razem w Studio (Team Create).
 
+## 6. Połącz swoje Roblox Studio z agentami (MCP)
+
+Każdy może podłączyć **swoje** Studio. Wtedy jego agenci widzą mapę i błędy,
+a za zgodą także budują i testują.
+
+1. Zainstaluj **Node.js LTS** z https://nodejs.org
+2. W Studio: **Assistant > ... > Manage MCP Servers > Enable Studio as MCP server**.
+3. Na stronie kliknij **Połącz Studio**. Zobaczysz dwie komendy i kod.
+4. Wklej komendy w PowerShell na tym komputerze i wpisz kod.
+5. Odpowiedz, czy AI może tylko oglądać (`n`), czy też zmieniać grę (`t`).
+6. Zostaw okno otwarte. Następnym razem wystarczy `node most.js http://ADRES:8440`.
+
+Co warto wiedzieć:
+
+- Z Twojego Studio korzystają tylko Twoi agenci, nie agenci kolegi.
+- Zmiany w Studio działają **od razu**, bez przycisku Zatwierdź. Cofniesz je
+  przez Ctrl+Z. Zacznij od „tylko oglądać” albo od kopii gry.
+- Na czacie i przy sprawdzaniu kodu agenci tylko oglądają, nawet za zgodą na zmiany.
+- Zawsze zablokowane: otwieranie, zapisywanie i zamykanie gier, wysyłanie
+  plików z komputera, wysyłanie opinii do Robloxa.
+- Kod gry agenci piszą w plikach, a Rojo przenosi go do Studio.
+- **Odłącz Studio** na stronie albo Ctrl+C w oknie kończy połączenie.
+
 ---
 
 ## Jak tego używać
@@ -130,8 +165,8 @@ budujecie razem w Studio (Team Create).
 2. Kliknij **Uruchom moje** albo otwórz jedno zadanie i kliknij **Uruchom**.
    Każdy uruchamia tylko swoich agentów, bo to jego konta i limity. Wszyscy
    agenci mogą pracować naraz.
-3. **Niech sprawdzi mój agent**: kod Claude sprawdza Gemini i odwrotnie. Bez
-   Gemini sprawdza Claude drugiego gracza.
+3. **Niech sprawdzi mój agent**: najlepiej AI innej firmy, np. kod Claude
+   sprawdza Gemini albo ChatGPT.
 4. Są błędy? Właściciel zadania klika **Popraw** (najwyżej 3 razy).
 5. **Zatwierdź** dodaje kod do gry. Potem `git pull` i test w Studio.
 
@@ -139,8 +174,18 @@ budujecie razem w Studio (Team Create).
 sprawdzają gotowy kod, także kolegi, i sami poprawiają swoje błędy. Szybciej
 zużywa limity. Zadania i tak uruchamia i zatwierdza człowiek.
 
-Gdy jeden agent trafi na limit konta, zadanie przejmuje drugi agent tego samego
-gracza. Gdy obaj mają limit, w zadaniu zmień „Kto robi” na agenta kolegi.
+Gdy jeden agent trafi na limit konta, zadanie przejmuje inny agent tego samego
+gracza. Gdy wszyscy jego agenci mają limit, w zadaniu zmień „Kto robi” na agenta kolegi.
+
+### Ile komu zostało limitu
+
+U góry przy każdym agencie widać, ile procent limitu konta zostało i kiedy się
+odnowi (↻). Strona pyta o to oficjalne programy po każdej pracy i co 10 minut,
+to nie zużywa limitu. „Dziś 5/40” to osobny licznik uruchomień na stronie.
+
+- Claude i ChatGPT: osobno okno godzinowe i tydzień, jeśli plan je podaje.
+- Klucz API nie ma takiego limitu, więc zużycie sprawdzasz u dostawcy.
+- Na telefonie limity są w zakładce **Zadania**.
 
 ### Pokoje, w których AI rozmawiają ze sobą
 
@@ -163,7 +208,7 @@ od razu.
 
 **STOP** zatrzymuje wszystkich agentów i czyści kolejkę.
 
-Agenci nie mają terminala. Mogą tylko czytać i zmieniać pliki gry w swojej
+Agenci nie mają terminala na serwerze. Mogą tylko czytać i zmieniać pliki gry w swojej
 kopii, a do głównej wersji trafia to, co zatwierdzi człowiek. Mogą też
 zaproponować usunięcie pliku, zobaczysz je w zmianach.
 
@@ -174,7 +219,10 @@ zaproponować usunięcie pliku, zobaczysz je w zmianach.
 | „Kontener nie działa” | `sudo docker compose up -d`, potem `sudo docker compose logs claude1` |
 | „Niezalogowany” | Powtórz krok 3 i poczekaj pół minuty |
 | „Limit konta” | Poczekaj na odnowienie albo zmień „Kto robi” |
-| Gemini się nie buduje | Claude działa bez niego: w `.env` ustaw `GEMINI=0` i puste `COMPOSE_PROFILES=`, potem `sudo docker compose up -d --remove-orphans` |
+| Gemini się nie buduje | Claude działa bez niego: w `.env` ustaw `GEMINI=0`, potem `sudo bash start.sh` |
+| „Limit konta: brak danych” | Program nie podał limitu, praca działa normalnie |
+| Most: „Nie widzę Studio” | Otwórz Studio i sprawdź krok 6.2, potem uruchom Studio ponownie |
+| ChatGPT się nie buduje | W `.env` ustaw `CHATGPT=0`, potem `sudo bash start.sh` |
 | Gemini zgłasza zły model | Wpisz `MODEL_GEMINI` w `.env`, listę pokaże `sudo docker compose exec gemini1 agy models` |
 | Port 8440 zajęty | Zmień `PORT_STRONY` w `.env`, potem `sudo docker compose up -d` |
 | „Zmiany kłócą się” | Kliknij **Popraw**, agent połączy obie wersje |

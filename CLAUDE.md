@@ -54,20 +54,24 @@ Po każdym etapie uruchom, przetestuj i pokaż wynik, zanim pójdziesz dalej.
 
 ## Stan
 Wszystkie etapy są napisane i przechodzą testy na udawanych AI. Nie sprawdzono
-jeszcze na prawdziwych kontach, zwłaszcza Gemini.
+jeszcze na prawdziwych kontach, Antigravity CLI ani prawdziwym Studio.
+Doszedł ChatGPT (oficjalny Codex CLI), limity kont i Roblox Studio przez MCP.
 - `strona/server.js`: strona, stan w `/data/stan.json`, repo gry `/data/gra.git`
-  przez HTTP, kolejka zleceń (`/agent/next`, `/agent/live`, `/agent/done`).
-- `agent/agent.js`: uruchamia `claude -p` albo `agy`, tylko z dostępem do plików.
+  przez HTTP, kolejka zleceń (`/agent/*`), połączenie ze Studio (`/most/*`).
+- `strona/public/most.js`: działa na komputerze gracza, łączy StudioMCP ze stroną.
+- `agent/agent.js`: zlecenia i git. `agent/programy.js`: komendy, odczyt wyników
+  i limitów każdego programu. `agent/mcp.js`: lokalny MCP z plikami i Studio.
   Repo git leży poza folderem, który widzi AI.
 - `testy/test.js`: test całości. Uruchom po każdej zmianie.
 
 Zasady: agentów uruchamia tylko właściciel konta (autopilot włącza każdy sam,
 tylko dla swoich; dodanie swojego agenta do pokoju to zgoda na odpowiadanie
 w rozmowie AI, zawsze z limitem wypowiedzi). Do main trafia tylko to, co zatwierdzi człowiek. Limit konta
-może przejąć tylko agent tego samego właściciela. Nie zmieniaj tego.
+może przejąć tylko agent tego samego właściciela. Ze Studio gracza korzystają
+tylko jego agenci, a zgodę na zmiany daje on w `most.js`. Nie zmieniaj tego.
 
-Następne: sprawdzić `agy` na żywo i w razie potrzeby poprawić `command()`,
-`parse()` i `geminiSetup()` w `agent/agent.js`.
+Następne: sprawdzić `agy` i Studio na żywo i w razie potrzeby poprawić
+`agent/programy.js` oraz `strona/public/most.js`.
 
 Uruchamianie krok po kroku opisuje `INSTRUKCJA.md`.
 
