@@ -21,6 +21,10 @@ a ludzie zatwierdzają zmiany.
 prawdziwych programach z udawanym serwerem AI. Gemini (Antigravity CLI)
 i połączenie z prawdziwym Roblox Studio powstały według dokumentacji.
 
+**Wersja pokazowa** (`demo/`, hostowana na Vercelu) to ta sama strona z udawanymi
+AI. Pełna wersja działa na własnym serwerze, bo potrzebuje stałego dysku
+i zalogowanych programów AI.
+
 Test bez kont AI: `node testy/test.js` (Node 22+, git).
 
 Repo jest publiczne. Nie wrzucaj tu haseł, kluczy API ani pliku `.env`.
