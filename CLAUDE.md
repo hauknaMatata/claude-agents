@@ -53,16 +53,19 @@ Rozmawiaj z nami po polsku, prostym językiem.
 Po każdym etapie uruchom, przetestuj i pokaż wynik, zanim pójdziesz dalej.
 
 ## Stan
-Zrobione: etap 1 oraz z etapu 3 konto drugiego gracza i praca równoległa.
+Wszystkie etapy są napisane i przechodzą testy na udawanych AI. Nie sprawdzono
+jeszcze na prawdziwych kontach, zwłaszcza Gemini.
 - `strona/server.js`: strona, stan w `/data/stan.json`, repo gry `/data/gra.git`
   przez HTTP, kolejka zleceń (`/agent/next`, `/agent/live`, `/agent/done`).
-- `agent/agent.js`: uruchamia `claude -p` tylko z narzędziami do plików.
-- `testy/test.js`: test całości na udawanym Claude. Uruchom po każdej zmianie.
+- `agent/agent.js`: uruchamia `claude -p` albo `agy`, tylko z dostępem do plików.
+  Repo git leży poza folderem, który widzi AI.
+- `testy/test.js`: test całości. Uruchom po każdej zmianie.
 
-Zasada: agenta uruchamia tylko właściciel konta. Nie zmieniaj tego.
+Zasady: agentów uruchamia tylko właściciel konta (autopilot włącza każdy sam,
+tylko dla swoich). Do main trafia tylko to, co zatwierdzi człowiek. Limit konta
+może przejąć tylko agent tego samego właściciela. Nie zmieniaj tego.
 
-Następne: Gemini przez `agy -p` (sprawdź `antigravity.google/docs/cli/headless`,
-starsze wersje gubiły wynik bez terminala), potem wybór szefa i automatyczne
-przejmowanie zadań po limicie.
+Następne: sprawdzić `agy` na żywo i w razie potrzeby poprawić `command()`,
+`parse()` i `geminiSetup()` w `agent/agent.js`.
 
 Uruchamianie krok po kroku opisuje `INSTRUKCJA.md`.

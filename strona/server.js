@@ -20,9 +20,16 @@ function need(name, min) {
   if (v.length < min) { console.error(`Brak lub za krótkie ${name} (min. ${min} znaków). Uzupełnij plik .env.`); process.exit(1); }
   return v;
 }
-const users = [1, 2].map(n => ({ n, login: need(`LOGIN_${n}`, 2), pass: need(`HASLO_${n}`, 10), token: need(`TOKEN_AGENTA_${n}`, 32) }));
+const users = [1, 2].map(n => ({ n, login: need(`LOGIN_${n}`, 2), pass: need(`HASLO_${n}`, 10) }));
 if (users[0].login === users[1].login) { console.error('LOGIN_1 i LOGIN_2 muszą być różne.'); process.exit(1); }
-if (users[0].token === users[1].token) { console.error('Tokeny agentów muszą być różne.'); process.exit(1); }
+// Agenci: 1, 2 = Claude graczy 1 i 2; 3, 4 = Gemini graczy 1 i 2 (tylko gdy GEMINI=1).
+const agents = [1, 2, 3, 4].slice(0, process.env.GEMINI === '1' ? 4 : 2).map(n => {
+  const owner = (n - 1) % 2 + 1, kind = n > 2 ? 'Gemini' : 'Claude';
+  return { n, owner, kind, name: `${kind} (${users[owner - 1].login})`, token: need(`TOKEN_AGENTA_${n}`, 32), seen: 0, login: null, limit: '', limitAt: 0, queue: [], job: null, live: '' };
+});
+if (new Set(agents.map(a => a.token)).size !== agents.length) { console.error('Każdy agent musi mieć inny token.'); process.exit(1); }
+const agentOf = t => agents[t.agent - 1];
+const pickAgent = (v, d) => (agents[+v - 1] ? +v : d);
 
 // ---------- repo gry ----------
 const GENV = { ...process.env, GIT_AUTHOR_NAME: 'Strona', GIT_AUTHOR_EMAIL: 'strona@localhost', GIT_COMMITTER_NAME: 'Strona', GIT_COMMITTER_EMAIL: 'strona@localhost' };
@@ -52,9 +59,9 @@ exit 0
 initRepo();
 
 // ---------- stan ----------
-let S = { msgs: [], tasks: [], nextTask: 1, nextMsg: 1, usage: {} };
-if (fs.existsSync(STATE)) S = JSON.parse(fs.readFileSync(STATE, 'utf8'));
-const agents = users.map(u => ({ n: u.n, name: `Claude (${u.login})`, seen: 0, login: null, limit: '', queue: [], job: null, live: '' }));
+let S = { msgs: [], tasks: [], nextTask: 1, nextMsg: 1, usage: {}, auto: {} };
+if (fs.existsSync(STATE)) S = { ...S, ...JSON.parse(fs.readFileSync(STATE, 'utf8')) };
+for (const t of S.tasks) if (!agents[t.agent - 1]) t.agent -= 2; // Gemini wyłączone
 const nowId = () => crypto.randomBytes(9).toString('base64url');
 function save() {
   const tmp = STATE + '.tmp';
@@ -73,13 +80,16 @@ const today = () => new Date().toISOString().slice(0, 10);
 const used = n => (S.usage.day === today() ? S.usage[n] || 0 : 0);
 function useRun(n) { if (S.usage.day !== today()) S.usage = { day: today() }; S.usage[n] = (S.usage[n] || 0) + 1; }
 
+const online = a => Date.now() - a.seen < 45e3;
+const limited = a => !!a.limit && Date.now() - a.limitAt < 5 * 3600e3;
+const ready = a => online(a) && a.login && !limited(a) && used(a.n) + a.queue.length < DAY_LIMIT;
 const streams = new Set();
 let timer = null;
 function view() {
   return {
-    msgs: S.msgs.slice(-200), tasks: S.tasks, maxRuns: MAX_RUNS,
+    msgs: S.msgs.slice(-200), tasks: S.tasks, maxRuns: MAX_RUNS, auto: S.auto,
     agents: agents.map(a => ({
-      n: a.n, name: a.name, owner: users[a.n - 1].login, online: Date.now() - a.seen < 45e3, login: a.login, limit: a.limit,
+      n: a.n, name: a.name, kind: a.kind, owner: a.owner, ownerName: users[a.owner - 1].login, online: online(a), login: a.login, limit: limited(a) ? a.limit : '',
       job: a.job && { kind: a.job.kind, task: a.job.task, since: a.job.started }, queued: a.queue.length, live: a.live.slice(-3000), used: used(a.n), dayLimit: DAY_LIMIT,
     })),
   };
@@ -102,14 +112,14 @@ function enqueue(n, job) {
 function wake(a) { if (a.waiter) { const w = a.waiter; a.waiter = null; w(); } }
 const task = id => S.tasks.find(t => t.id === +id) || (() => { throw new Oops('Nie ma takiego zadania.', 404); })();
 const history = () => S.msgs.slice(-30).map(m => `${m.who}: ${m.text.slice(0, 3000)}`).join('\n\n');
-const taskList = () => S.tasks.slice(-30).map(t => `#${t.id} [${t.status}] ${t.title} (${agents[t.agent - 1].name})`).join('\n') || '(brak)';
+const taskList = () => S.tasks.slice(-30).map(t => `#${t.id} [${t.status}] ${t.title} (${agentOf(t).name})`).join('\n') || '(brak)';
 
 function payload(a, j) {
   const base = { id: j.id, kind: j.kind, ms: JOB_MS };
   if (j.kind === 'chat') return { ...base, prompt:
 `Oto wspólny czat zespołu robiącego grę na Roblox. Odpowiedz krótko na ostatnią wiadomość od "${j.by}".
 
-Agenci: ${agents.map(x => `${x.n} = ${x.name}${x.login ? '' : ' (niedostępny)'}`).join(', ')}
+Agenci: ${agents.map(x => `${x.n} = ${x.name}${ready(x) ? '' : ' (niedostępny)'}`).join(', ')}
 Zadania:
 ${taskList()}
 
@@ -141,11 +151,37 @@ ${diff(t).slice(0, 120000)}
 Pliki w bieżącym folderze są już po zmianach. Szukaj prawdziwych błędów: niedziałający kod, luki w RemoteEventach (serwer nie może ufać klientowi), brak zapisu danych, zgubione przypadki. Niczego nie zmieniaj. Odpowiedz krótko po polsku. Pierwsza linia to dokładnie "OCENA: OK" albo "OCENA: DO POPRAWY", potem lista problemów z plikiem i linią.` };
 }
 
+// ---------- zlecenia i autopilot ----------
+function startTask(t) { enqueue(t.agent, { kind: 'task', task: t.id }); t.runs++; t.status = 'working'; }
+function startReview(t, n) { enqueue(n, { kind: 'review', task: t.id }); t.reviewing = true; }
+// Kod najlepiej sprawdza AI innej firmy, potem AI drugiego gracza.
+function reviewer(t, list) {
+  const w = agentOf(t); const score = a => (a.kind !== w.kind ? 2 : 0) + (a.owner !== w.owner ? 1 : 0);
+  return list.filter(a => a.n !== w.n && ready(a)).sort((x, y) => score(y) - score(x) || x.queue.length - y.queue.length)[0];
+}
+function autopilot(t, step) {
+  try {
+    if (step === 'written') { const r = reviewer(t, agents.filter(a => S.auto[a.owner])); if (r) startReview(t, r.n); }
+    if (step === 'bad' && S.auto[agentOf(t).owner]) {
+      if (t.runs < MAX_RUNS) startTask(t);
+      else say('Strona', `Zadanie #${t.id} „${t.title}” ma dalej uwagi po 3 rundach poprawek. Zdecydujcie sami.`, 'error');
+    }
+    if (step === 'good') say('Strona', `Zadanie #${t.id} „${t.title}” przeszło sprawdzanie. Można zatwierdzić.`, 'info');
+  } catch (e) { note(t, e.message); }
+}
+// Limit konta: zadanie bierze drugi agent TEGO SAMEGO właściciela.
+function takeOver(t, a) {
+  const b = agents.find(x => x.owner === a.owner && x.n !== a.n && ready(x)); if (!b) return false;
+  t.runs--; t.agent = b.n; note(t, `${a.name} ma limit konta. Przejmuje ${b.name}.`);
+  try { startTask(t); } catch (e) { note(t, e.message); return false; }
+  return true;
+}
+
 function finish(a, r) {
   const j = a.job; if (!j) return;
   a.job = null; a.live = '';
   const text = String(r.text || '').trim();
-  a.limit = r.limit ? text.slice(0, 300) : '';
+  if (r.limit) { a.limit = text.slice(0, 300) || 'wyczerpany'; a.limitAt = Date.now(); } else if (r.ok) a.limit = '';
   if (r.login === false) a.login = false;
   const why = r.stopped ? 'Zatrzymane.' : text || 'Nieznany błąd.';
   if (j.kind === 'chat') {
@@ -153,7 +189,7 @@ function finish(a, r) {
     else {
       const made = [];
       const clean = text.replace(/^[ \t*-]*ZADANIE\[(\d)\]:[ \t]*([^\n|]+)(?:\|[ \t]*([^\n]*))?$/gm, (_, n, title, desc) => {
-        if (made.length < 6) made.push(newTask(title, desc || title, agents[n - 1] ? +n : a.n, a.name));
+        if (made.length < 6) made.push(newTask(title, desc || title, pickAgent(n, a.n), a.name));
         return '';
       }).trim();
       say(a.name, clean + (made.length ? `${clean ? '\n\n' : ''}Dodałem zadania: ${made.map(t => `#${t.id}`).join(', ')}. Uruchomcie je na tablicy.` : ''), 'agent');
@@ -162,12 +198,20 @@ function finish(a, r) {
     const t = S.tasks.find(x => x.id === j.task);
     if (j.kind === 'task') {
       let sha = null; try { sha = git('rev-parse', '--verify', `refs/heads/${t.branch}`); } catch {}
+      if (sha !== t.sha) t.verdict = '';
       t.sha = sha;
       t.status = sha ? 'review' : 'todo';
       note(t, r.ok ? text || 'Gotowe.' : why, a.name);
       if (r.ok && !sha) note(t, 'Agent nie zmienił żadnego pliku.');
-      say('Strona', r.ok && sha ? `${a.name} skończył zadanie #${t.id} „${t.title}”. Czeka na sprawdzenie.` : `Zadanie #${t.id} „${t.title}”: ${r.ok ? 'brak zmian w plikach.' : why}`, r.ok ? 'info' : 'error');
-    } else { t.reviewing = false; note(t, r.ok ? text : `Sprawdzanie nieudane: ${why}`, a.name); }
+      say('Strona', r.ok && sha ? `${a.name}: gotowe zadanie #${t.id} „${t.title}”. Czeka na sprawdzenie.` : `Zadanie #${t.id} „${t.title}”: ${r.ok ? 'brak zmian w plikach.' : why}`, r.ok ? 'info' : 'error');
+      if (r.ok && sha) autopilot(t, 'written');
+      else if (r.limit) takeOver(t, a);
+    } else {
+      t.reviewing = false; note(t, r.ok ? text : `Sprawdzanie nieudane: ${why}`, a.name);
+      const v = r.ok && /OCENA:\s*\**\s*(OK|DO POPRAWY)/i.exec(text);
+      if (v) { t.verdict = /OK/i.test(v[1]) ? 'ok' : 'bad'; autopilot(t, t.verdict === 'ok' ? 'good' : 'bad'); }
+      else if (r.limit) autopilot(t, 'written');
+    }
   }
   changed();
 }
@@ -177,7 +221,7 @@ setInterval(() => { // agent zniknął albo wisi
 
 function newTask(title, desc, agent, by) {
   const id = S.nextTask++;
-  const t = { id, title: String(title).trim().slice(0, 150), desc: String(desc || '').trim().slice(0, 8000), agent, by, status: 'todo', runs: 0, branch: `zadanie-${id}`, sha: null, notes: [], at: Date.now() };
+  const t = { id, title: String(title).trim().slice(0, 150), desc: String(desc || '').trim().slice(0, 8000), agent, by, status: 'todo', runs: 0, branch: `zadanie-${id}`, sha: null, verdict: '', notes: [], at: Date.now() };
   S.tasks.push(t); return t;
 }
 function diff(t) {
@@ -238,10 +282,10 @@ function gitHttp(req, res, url) {
   const deny = () => { res.writeHead(401, { 'www-authenticate': 'Basic realm="Repo gry"' }); res.end('Zaloguj sie'); };
   const b = basic(req); if (!b) return deny();
   let who, branch = '';
-  const ag = /^agent([12])$/.exec(b[0]);
-  if (ag) {
+  const ag = /^agent([1-4])$/.exec(b[0]);
+  if (ag && agents[ag[1] - 1]) {
     guard(ip);
-    if (!same(b[1], users[ag[1] - 1].token)) { failed(ip); return deny(); }
+    if (!same(b[1], agents[ag[1] - 1].token)) { failed(ip); return deny(); }
     who = b[0]; const j = agents[ag[1] - 1].job; if (j && j.kind === 'task') branch = task(j.task).branch;
   } else { const u = checkUser(b[0], b[1], ip); if (!u) return deny(); who = 'gracz' + u.n; }
   const p = spawn('git', ['http-backend'], { env: {
@@ -268,8 +312,8 @@ function gitHttp(req, res, url) {
 async function agentApi(req, res, url) {
   const ip = req.socket.remoteAddress; guard(ip);
   const tok = (req.headers.authorization || '').replace(/^Bearer /, '');
-  const u = users.find(x => same(tok, x.token)); if (!u) { failed(ip); throw new Oops('Zły token agenta.', 401); }
-  const a = agents[u.n - 1]; const b = await body(req, 5e6); a.seen = Date.now();
+  const a = agents.find(x => same(tok, x.token)); if (!a) { failed(ip); throw new Oops('Zły token agenta.', 401); }
+  const b = await body(req, 5e6); a.seen = Date.now();
   if (url.pathname === '/agent/next') {
     if (a.job) finish(a, { ok: false, text: 'Agent zrestartował się w trakcie pracy.' });
     if (a.login !== !!b.login) { a.login = !!b.login; changed(false); }
@@ -313,17 +357,25 @@ async function api(req, res, url) {
   if (p === '/api/logout') { sessions.delete(me.sid); return json(res, 200, {}, { 'set-cookie': 'sid=; Path=/; Max-Age=0' }); }
   if (p === '/api/chat') {
     const text = String(b.text || '').trim(); if (!text) throw new Oops('Pusta wiadomość.');
+    const a = b.agent ? agents[+b.agent - 1] : null;
+    if (b.agent && (!a || a.owner !== me.n)) throw new Oops('Możesz pytać tylko swojego agenta.', 403);
     say(me.login, text);
-    try { if (b.ask) enqueue(me.n, { kind: 'chat', by: me.login }); } finally { changed(); }
+    try { if (a) enqueue(a.n, { kind: 'chat', by: me.login }); } finally { changed(); }
     return json(res, 200, {});
   }
   if (p === '/api/tasks') {
     if (!String(b.title || '').trim()) throw new Oops('Wpisz tytuł zadania.');
-    newTask(b.title, b.desc, b.agent === 2 ? 2 : 1, me.login); changed(); return json(res, 200, {});
+    newTask(b.title, b.desc, pickAgent(b.agent, me.n), me.login); changed(); return json(res, 200, {});
+  }
+  if (p === '/api/auto') { S.auto[me.n] = !!b.on; say('Strona', `${me.login} ${b.on ? 'włączył' : 'wyłączył'} autopilota swoich agentów.`, 'info'); changed(); return json(res, 200, {}); }
+  if (p === '/api/start-mine') {
+    const l = S.tasks.filter(t => t.status === 'todo' && agentOf(t).owner === me.n && t.runs < MAX_RUNS); if (!l.length) throw new Oops('Nie masz zadań do uruchomienia.');
+    try { for (const t of l) startTask(t); } finally { changed(); }
+    return json(res, 200, {});
   }
   if (p === '/api/stop') { for (const a of agents) { for (const j of a.queue) unqueue(j); a.queue = []; stopJob(a); } say('Strona', `${me.login} zatrzymał wszystkich agentów.`, 'info'); changed(); return json(res, 200, {}); }
   m = /^\/api\/tasks\/(\d+)\/(start|stop|review|approve|reject|assign)$/.exec(p); if (!m) throw new Oops('Nie ma.', 404);
-  const t = task(m[1]), act = m[2], a = agents[t.agent - 1];
+  const t = task(m[1]), act = m[2];
   const busy = t.status === 'working' || t.reviewing;
   if (act === 'stop') {
     for (const x of agents) { x.queue = x.queue.filter(j => j.task !== t.id || (unqueue(j), false)); if (x.job && x.job.task === t.id) stopJob(x); }
@@ -331,15 +383,16 @@ async function api(req, res, url) {
   }
   if (busy) throw new Oops('Poczekaj, agent teraz nad tym pracuje.', 409);
   if (t.status === 'done' || t.status === 'rejected') throw new Oops('To zadanie jest już zamknięte.', 409);
-  if (act === 'assign') { if (t.runs) throw new Oops('Zadanie już ruszyło, nie można zmienić agenta.'); t.agent = b.agent === 2 ? 2 : 1; }
+  if (act === 'assign') t.agent = pickAgent(b.agent, t.agent);
   if (act === 'start') {
-    if (me.n !== t.agent) throw new Oops(`Tego agenta może uruchomić tylko ${users[t.agent - 1].login}, bo to jego konto.`, 403);
+    if (me.n !== agentOf(t).owner) throw new Oops(`Tego agenta może uruchomić tylko ${users[agentOf(t).owner - 1].login}, bo to jego konto.`, 403);
     if (t.runs >= MAX_RUNS) throw new Oops('Były już 3 rundy poprawek. Zdecydujcie sami: zatwierdź, odrzuć albo zrób nowe zadanie.');
-    enqueue(t.agent, { kind: 'task', task: t.id });
+    startTask(t);
     if (String(b.note || '').trim()) note(t, b.note.trim(), me.login);
-    t.runs++; t.status = 'working';
   }
-  if (act === 'review') { if (!t.sha) throw new Oops('Nie ma jeszcze czego sprawdzać.'); enqueue(me.n, { kind: 'review', task: t.id }); t.reviewing = true; }
+  if (act === 'review') { if (!t.sha) throw new Oops('Nie ma jeszcze czego sprawdzać.'); 
+    const mine = agents.filter(a => a.owner === me.n); const r = reviewer(t, mine) || mine.find(ready); if (!r) throw new Oops('Żaden z Twoich agentów nie jest teraz dostępny.');
+    startReview(t, r.n); }
   if (act === 'approve') {
     if (!t.sha || t.status !== 'review') throw new Oops('Nie ma czego zatwierdzić.');
     if (b.sha !== t.sha) throw new Oops('Kod zmienił się od czasu, gdy go oglądałeś. Otwórz zadanie jeszcze raz.', 409);
@@ -350,7 +403,7 @@ async function api(req, res, url) {
 }
 function unqueue(j) {
   const t = j.task && S.tasks.find(x => x.id === j.task); if (!t) return;
-  if (j.kind === 'task') { t.status = t.sha ? 'review' : 'todo'; t.runs--; } else t.reviewing = false;
+  if (j.kind === 'task') { t.status = t.sha ? 'review' : 'todo'; t.runs = Math.max(0, t.runs - 1); } else t.reviewing = false;
 }
 
 const server = http.createServer(async (req, res) => {

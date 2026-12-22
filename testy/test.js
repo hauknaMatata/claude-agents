@@ -2,10 +2,10 @@
 // Test całości na udawanym Claude: node testy/test.js
 const { spawn, execFileSync } = require('node:child_process'); const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
 const D = fs.mkdtempSync(path.join(os.tmpdir(), 'ca-')); const R = path.join(__dirname, '..'); const P = 18440, U = `http://127.0.0.1:${P}`;
-const T = ['a'.repeat(40), 'b'.repeat(40)]; const kids = [];
+const T = ['a', 'b', 'c', 'd'].map(x => x.repeat(40)); const kids = [];
 const run = (f, env) => { const k = spawn('node', [path.join(R, f)], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] }); k.stderr.on('data', d => process.stderr.write(`  [${f}] ${d}`)); kids.push(k); return k; };
-const srv = () => run('strona/server.js', { DATA: D + '/d', PORT: P, LOGIN_1: 'ola', HASLO_1: 'haslo-oli-1', LOGIN_2: 'jan', HASLO_2: 'haslo-jana-2', TOKEN_AGENTA_1: T[0], TOKEN_AGENTA_2: T[1] });
-const agent = n => { fs.mkdirSync(`${D}/w${n}`, { recursive: true }); return run('agent/agent.js', { STRONA_URL: U, TOKEN_AGENTA: T[n - 1], NUMER: n, PRACA: `${D}/w${n}`, CLAUDE_BIN: path.join(__dirname, 'udawany-claude.js') }); };
+const srv = () => run('strona/server.js', { DATA: D + '/d', PORT: P, LOGIN_1: 'ola', HASLO_1: 'haslo-oli-1', LOGIN_2: 'jan', HASLO_2: 'haslo-jana-2', TOKEN_AGENTA_1: T[0], TOKEN_AGENTA_2: T[1], TOKEN_AGENTA_3: T[2], TOKEN_AGENTA_4: T[3], GEMINI: '1' });
+const agent = n => { fs.mkdirSync(`${D}/w${n}`, { recursive: true }); return run('agent/agent.js', { STRONA_URL: U, TOKEN_AGENTA: T[n - 1], NUMER: n, RODZAJ: n > 2 ? 'gemini' : '', HOME: `${D}/w${n}`, PRACA: `${D}/w${n}`, PROGRAM: path.join(__dirname, 'udawane-ai.js') }); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function call(c, p, b) { const r = await fetch(`${U}/api/${p}`, { method: b ? 'POST' : 'GET', headers: { cookie: c || '', 'content-type': 'application/json' }, body: b && JSON.stringify(b) }); return { code: r.status, c: (r.headers.get('set-cookie') || '').split(';')[0], ...(await r.json()) }; }
 async function state(c) { const r = await fetch(`${U}/api/events`, { headers: { cookie: c } }); const rd = r.body.getReader(); let s = ''; while (!s.includes('\n\n')) s += Buffer.from((await rd.read()).value); await rd.cancel(); return JSON.parse(s.slice(6)); }
@@ -15,12 +15,12 @@ const ok = m => console.log('OK  ' + m);
   let s = srv(); for (let i = 0; i < 40; i++) { try { await fetch(U + '/zdrowie'); break; } catch { await sleep(100); } }
   assert.equal((await call('', 'me')).code, 401); assert.equal((await call('', 'login', { login: 'ola', haslo: 'zle' })).code, 401);
   const o = (await call('', 'login', { login: 'ola', haslo: 'haslo-oli-1' })).c, j = (await call('', 'login', { login: 'jan', haslo: 'haslo-jana-2' })).c; ok('logowanie');
-  agent(1); agent(2); await until(o, x => x.agents.every(a => a.online && a.login), 'agenci'); ok('agenci połączeni');
-  await call(o, 'chat', { text: 'zróbcie sklep', ask: true });
-  let x = await until(o, x => x.tasks.length === 2, 'plan'); assert.deepEqual(x.tasks.map(t => t.agent), [1, 2]); ok('czat, plan i podział zadań');
+  for (const n of [1, 2, 3, 4]) agent(n); await until(o, x => x.agents.every(a => a.online && a.login), 'agenci'); ok('agenci połączeni');
+  await call(o, 'chat', { text: 'zróbcie sklep', agent: 1 });
+  let x = await until(o, x => x.tasks.length === 2, 'plan'); assert.deepEqual(x.tasks.map(t => t.agent), [1, 2]); ok('czat, plan i podział zadań'); assert.equal((await call(j, 'chat', { text: 'x', agent: 1 })).code, 403);
   assert.equal((await call(j, 'tasks/1/start', {})).code, 403); ok('cudzego agenta nie da się uruchomić');
   await call(o, 'tasks/1/start', {}); x = await until(o, x => x.tasks[0].status === 'review', 'zadanie'); ok('Claude napisał kod w swojej gałęzi');
-  await call(j, 'tasks/1/review', {}); x = await until(o, x => x.tasks[0].notes.some(n => /OCENA/.test(n.text)) && !x.tasks[0].reviewing, 'recenzja'); ok('drugi Claude sprawdził kod');
+  await call(j, 'tasks/1/review', {}); x = await until(o, x => x.tasks[0].notes.some(n => /OCENA/.test(n.text)) && !x.tasks[0].reviewing, 'recenzja'); assert.equal(x.tasks[0].notes.at(-1).who, 'Gemini (jan)'); ok('Gemini drugiego gracza sprawdził kod Claude');
   const old = x.tasks[0].sha; await call(o, 'tasks/1/start', { note: 'popraw cenę' }); x = await until(o, x => x.tasks[0].status === 'review', 'poprawka'); assert.notEqual(old, x.tasks[0].sha); ok('runda poprawek');
   assert.equal((await call(o, 'tasks/1/approve', { sha: old })).code, 409); ok('nie da się zatwierdzić starej wersji');
   const d = await call(o, 'tasks/1/diff'); assert.match(d.diff, /sklep/); assert.equal((await call(j, 'tasks/1/approve', { sha: d.sha })).code, 200);
@@ -34,8 +34,10 @@ const ok = m => console.log('OK  ' + m);
   assert.equal((await call(o, 'tasks/3/approve', { sha: x.tasks[2].sha })).code, 200); assert.equal((await call(o, 'tasks/4/approve', { sha: x.tasks[3].sha })).code, 409);
   await call(j, 'tasks/4/start', {}); x = await until(o, x => x.tasks[3].status === 'review', 'konflikt'); assert.equal((await call(o, 'tasks/4/approve', { sha: x.tasks[3].sha })).code, 200); ok('konflikt wykryty i rozwiązany');
   await call(o, 'tasks', { title: 'WISI', agent: 1 }); await call(o, 'tasks/5/start', {}); await until(o, x => x.agents[0].job, 'start'); await sleep(1500); await call(j, 'stop', {}); await until(o, x => !x.agents[0].job && x.tasks[4].status === 'todo', 'stop'); ok('STOP działa');
-  await call(o, 'tasks', { title: 'LIMIT', agent: 1 }); await call(o, 'tasks/6/start', {}); await until(o, x => x.agents[0].limit, 'limit'); ok('limit konta widoczny');
-  s.kill('SIGKILL'); await sleep(500); s = srv(); await sleep(1500); const o2 = (await call('', 'login', { login: 'ola', haslo: 'haslo-oli-1' })).c; x = await until(o2, x => x.agents.every(a => a.online && a.login), 'powrót'); assert.equal(x.tasks.length, 6); ok('po restarcie dane zostają, agenci wracają');
+  await call(o, 'tasks', { title: 'LIMIT', agent: 1 }); await call(o, 'tasks/6/start', {}); x = await until(o, x => x.agents[0].limit && x.tasks[5].status === 'review', 'limit'); assert.equal(x.tasks[5].agent, 3); ok('po limicie zadanie przejął Gemini tego samego gracza');
+  await call(j, 'auto', { on: true }); await call(j, 'tasks', { title: 'AUTO', agent: 2 }); await call(j, 'start-mine', {}); x = await until(o, x => x.tasks[6].verdict === 'ok' && !x.tasks[6].reviewing, 'autopilot'); assert.equal(x.tasks[6].runs, 2); assert.ok(x.tasks[6].notes.some(n => n.who === 'Gemini (jan)')); assert.equal(x.tasks[6].status, 'review'); ok('autopilot: napisał, sprawdził, poprawił i czeka na człowieka'); await call(j, 'auto', { on: false });
+  await call(o, 'tasks', { title: 'USUWANIE', agent: 3 }); await call(o, 'tasks/8/start', {}); await until(o, x => x.tasks[7].status === 'review', 'usuwanie'); assert.match((await call(o, 'tasks/8/diff')).diff, /deleted file[^]*Start\.client/); ok('usuwanie pliku przez zadanie');
+  s.kill('SIGKILL'); await sleep(500); s = srv(); await sleep(1500); const o2 = (await call('', 'login', { login: 'ola', haslo: 'haslo-oli-1' })).c; x = await until(o2, x => x.agents.every(a => a.online && a.login), 'powrót'); assert.equal(x.tasks.length, 8); ok('po restarcie dane zostają, agenci wracają');
   for (let i = 0; i < 9; i++) await call('', 'login', { login: 'ola', haslo: 'x' }); assert.equal((await call('', 'login', { login: 'ola', haslo: 'x' })).code, 429); ok('blokada zgadywania haseł');
   console.log('\nWszystko działa.');
 })().catch(e => { console.error('\nBŁĄD', e); process.exitCode = 1; }).finally(() => { kids.forEach(k => k.kill('SIGKILL')); fs.rmSync(D, { recursive: true, force: true }); setTimeout(() => process.exit(), 200); });

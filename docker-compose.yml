@@ -23,11 +23,14 @@ services:
       HASLO_2: ${HASLO_2:?Najpierw uruchom start.sh}
       TOKEN_AGENTA_1: ${TOKEN_AGENTA_1:?Najpierw uruchom start.sh}
       TOKEN_AGENTA_2: ${TOKEN_AGENTA_2:?Najpierw uruchom start.sh}
+      TOKEN_AGENTA_3: ${TOKEN_AGENTA_3:-}
+      TOKEN_AGENTA_4: ${TOKEN_AGENTA_4:-}
+      GEMINI: ${GEMINI:-0}
       LIMIT_DZIENNY: ${LIMIT_DZIENNY:-40}
       LIMIT_MINUT: ${LIMIT_MINUT:-15}
     volumes: ["dane:/data"]
     ports: ["${PORT_STRONY:-8440}:8080"]
-    networks: [siec1, siec2]
+    networks: [siec1, siec2, siec3, siec4]
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
 
@@ -44,13 +47,36 @@ services:
     volumes: ["konto2:/home/node", "praca2:/praca"]
     networks: [siec2]
 
+  # Gemini: włączane przez COMPOSE_PROFILES=gemini i GEMINI=1 w .env (robi to start.sh).
+  gemini1:
+    <<: *agent
+    profiles: [gemini]
+    build: { context: ./agent, dockerfile: Dockerfile.gemini }
+    environment: { NUMER: "3", TOKEN_AGENTA: "${TOKEN_AGENTA_3:-}", MODEL_GEMINI: "${MODEL_GEMINI:-}" }
+    volumes: ["konto3:/home/node", "praca3:/praca"]
+    networks: [siec3]
+
+  gemini2:
+    <<: *agent
+    profiles: [gemini]
+    build: { context: ./agent, dockerfile: Dockerfile.gemini }
+    environment: { NUMER: "4", TOKEN_AGENTA: "${TOKEN_AGENTA_4:-}", MODEL_GEMINI: "${MODEL_GEMINI:-}" }
+    volumes: ["konto4:/home/node", "praca4:/praca"]
+    networks: [siec4]
+
 networks:
   siec1:
   siec2:
+  siec3:
+  siec4:
 
 volumes:
   dane:
   konto1:
   konto2:
+  konto3:
+  konto4:
   praca1:
   praca2:
+  praca3:
+  praca4:

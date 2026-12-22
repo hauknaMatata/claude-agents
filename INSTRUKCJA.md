@@ -1,11 +1,11 @@
 # Instrukcja: od zera do działającej strony
 
-Strona ma wspólny czat i tablicę zadań. Claude każdego z was pisze kod gry,
-sprawdza kod drugiego, a wy zatwierdzacie.
+Strona ma wspólny czat i tablicę zadań. Claude i Gemini każdego z was piszą kod
+gry i sprawdzają się nawzajem, a wy zatwierdzacie.
 
 **Potrzebne:** serwer z Dockerem (TrueNAS 24.10 lub nowszy), ok. 8 GB wolnego
-RAM-u na dwóch agentów, dla każdego płatny plan Claude (np. Pro lub Max) albo
-konto API.
+RAM-u na dwóch agentów Claude (z Gemini lepiej 12 GB), dla każdego płatny plan
+Claude (np. Pro lub Max) albo konto API. Gemini jest dodatkiem, można bez niego.
 
 Kroki 1-4 robi raz właściciel serwera. Krok 5 robi każdy u siebie.
 
@@ -35,11 +35,13 @@ mv claude-agents-main claude-agents
 sudo bash start.sh
 ```
 
-Skrypt zapyta o loginy i hasła do strony dla was obu, a potem zbuduje
-i uruchomi kontenery. Pierwszy raz trwa to kilka minut. Hasła wymyślcie nowe,
-nie te z Claude ani z Robloxa. Zapisują się w pliku `.env`, tylko na serwerze.
+Skrypt zapyta o loginy i hasła do strony dla was obu oraz czy włączyć Gemini,
+a potem zbuduje i uruchomi kontenery. Pierwszy raz trwa to kilka minut. Hasła wymyślcie nowe,
+nie te z Claude, Google ani Robloxa. Zapisują się w pliku `.env`, tylko na serwerze.
 
-Sprawdź, czy wszystkie trzy działają:
+Gemini możesz włączyć później: `sudo bash start.sh gemini`.
+
+Sprawdź, czy wszystko działa:
 
 ```bash
 sudo docker compose ps
@@ -47,27 +49,39 @@ sudo docker compose ps
 
 Strona jest pod adresem `http://IP-SERWERA:8440`.
 
-## 3. Zalogujcie Claude
+## 3. Zalogujcie agentów
 
-Gracz 1 loguje się w `claude1`, gracz 2 w `claude2`:
+**Claude.** Gracz 1 loguje się w `claude1`, gracz 2 w `claude2`:
 
 ```bash
-sudo docker compose exec claude1 claude auth login
-sudo docker compose exec claude2 claude auth login
+sudo docker compose exec claude1 zaloguj
+sudo docker compose exec claude2 zaloguj
 ```
 
 Polecenie pokaże link. Otwórz go w przeglądarce, zaloguj się i wklej kod
 z powrotem do terminala. Po chwili na stronie przy agencie będzie „Wolny”.
 
+**Gemini** (jeśli włączone). Każdy tworzy własny klucz na
+https://aistudio.google.com/apikey i wkleja go u siebie:
+
+```bash
+sudo docker compose exec gemini1 zaloguj
+sudo docker compose exec gemini2 zaloguj
+```
+
+Zamiast klucza możesz spróbować konta Google: `zaloguj --google`. W kontenerze
+to logowanie może się nie zapamiętać, wtedy zostań przy kluczu. Za użycie
+klucza Google może pobierać opłaty, limity ustawisz w AI Studio.
+
 - Każdy loguje się **sam, na swoje konto**. Kolega, który nie ma dostępu do
   serwera, niech zrobi to na miejscu albo przez własne konto SSH. Nie
   wysyłajcie sobie haseł ani kodów.
-- Konto API zamiast planu: dopisz na końcu `--console`. Płacisz wtedy za
+- Claude przez konto API zamiast planu: dopisz na końcu `--console`. Płacisz wtedy za
   użycie. Zasady Anthropic zalecają klucz API dla aplikacji, więc to
   najpewniejsza droga. Tutaj działa zwykły Claude Code i każdy uruchamia
   tylko własne konto. Zasady: https://code.claude.com/docs/en/legal-and-compliance
 - Właściciel serwera technicznie ma dostęp do plików w kontenerach, także do
-  zapisanego logowania. Musicie sobie ufać.
+  zapisanego logowania i kluczy. Musicie sobie ufać.
 
 ## 4. Dostęp z domu (Tailscale)
 
@@ -110,19 +124,29 @@ budujecie razem w Studio (Team Create).
 
 ## Jak tego używać
 
-1. Napisz na czacie, np. „zróbmy sklep z mieczami”. Zaznaczone „Niech odpowie
-   mój Claude” sprawia, że Twój Claude odpowie i rozpisze zadania dla was obu.
-2. Otwórz zadanie i kliknij **Uruchom**. Każdy uruchamia tylko swojego Claude,
-   bo to jego konto i limity. Dwaj agenci mogą pracować naraz.
-3. Drugi gracz klika **Niech sprawdzi mój Claude**.
+1. Napisz na czacie, np. „zróbmy sklep z mieczami”. W polu „Odpowiada” wybierz,
+   który z Twoich agentów ma być szefem. Odpowie i rozpisze zadania dla
+   wszystkich agentów.
+2. Kliknij **Uruchom moje** albo otwórz jedno zadanie i kliknij **Uruchom**.
+   Każdy uruchamia tylko swoich agentów, bo to jego konta i limity. Wszyscy
+   agenci mogą pracować naraz.
+3. **Niech sprawdzi mój agent**: kod Claude sprawdza Gemini i odwrotnie. Bez
+   Gemini sprawdza Claude drugiego gracza.
 4. Są błędy? Właściciel zadania klika **Popraw** (najwyżej 3 razy).
 5. **Zatwierdź** dodaje kod do gry. Potem `git pull` i test w Studio.
+
+**Autopilot** (przełącznik u góry, każdy włącza go u siebie): Twoi agenci sami
+sprawdzają gotowy kod, także kolegi, i sami poprawiają swoje błędy. Szybciej
+zużywa limity. Zadania i tak uruchamia i zatwierdza człowiek.
+
+Gdy jeden agent trafi na limit konta, zadanie przejmuje drugi agent tego samego
+gracza. Gdy obaj mają limit, w zadaniu zmień „Kto robi” na agenta kolegi.
 
 **STOP** zatrzymuje wszystkich agentów i czyści kolejkę.
 
 Agenci nie mają terminala. Mogą tylko czytać i zmieniać pliki gry w swojej
-kopii, a do głównej wersji trafia to, co zatwierdzi człowiek. Nie mogą usuwać
-plików, to robi człowiek.
+kopii, a do głównej wersji trafia to, co zatwierdzi człowiek. Mogą też
+zaproponować usunięcie pliku, zobaczysz je w zmianach.
 
 ## Gdy coś nie działa
 
@@ -130,7 +154,9 @@ plików, to robi człowiek.
 |---|---|
 | „Kontener nie działa” | `sudo docker compose up -d`, potem `sudo docker compose logs claude1` |
 | „Niezalogowany” | Powtórz krok 3 i poczekaj pół minuty |
-| „Limit konta” | Poczekaj na odnowienie limitu Claude albo daj zadanie drugiemu |
+| „Limit konta” | Poczekaj na odnowienie albo zmień „Kto robi” |
+| Gemini się nie buduje | Claude działa bez niego: w `.env` ustaw `GEMINI=0` i puste `COMPOSE_PROFILES=`, potem `sudo docker compose up -d --remove-orphans` |
+| Gemini zgłasza zły model | Wpisz `MODEL_GEMINI` w `.env`, listę pokaże `sudo docker compose exec gemini1 agy models` |
 | Port 8440 zajęty | Zmień `PORT_STRONY` w `.env`, potem `sudo docker compose up -d` |
 | „Zmiany kłócą się” | Kliknij **Popraw**, agent połączy obie wersje |
 | „Za dużo prób” | Poczekaj 5 minut |
@@ -144,10 +170,10 @@ Polecenia wpisuj w folderze `claude-agents`:
 # kopia gry, czatu i zadań
 sudo docker compose cp strona:/data ./kopia-$(date +%F)
 
-# nowa wersja strony i Claude Code
+# nowa wersja strony, Claude Code i Gemini
 git pull
 sudo docker compose build --pull --no-cache
-sudo docker compose up -d
+sudo bash start.sh
 
 # wyłączenie, dane zostają
 sudo docker compose down

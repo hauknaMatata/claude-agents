@@ -1,0 +1,14 @@
+FROM node:24-bookworm-slim
+# Oficjalny instalator Antigravity CLI (Google). Program ląduje w /opt/agy.
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl ripgrep bash && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /opt/agy && curl -fsSL https://antigravity.google/cli/install.sh -o /tmp/agy.sh \
+ && HOME=/opt/agy bash /tmp/agy.sh --skip-path --skip-aliases && rm /tmp/agy.sh \
+ && chmod -R a+rX /opt/agy && ln -s /opt/agy/.local/bin/agy /usr/local/bin/agy && agy --version
+WORKDIR /app
+COPY agent.js .
+COPY --chmod=755 zaloguj.sh /usr/local/bin/zaloguj
+RUN mkdir /praca && chown node:node /praca /home/node
+ENV RODZAJ=gemini
+ENV HOME=/home/node
+USER node
+CMD ["node", "agent.js"]
